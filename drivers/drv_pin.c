@@ -379,6 +379,27 @@ void __init_gpio_clk(GPIO_TypeDef *GPIOx)
 }
 
 /**
+ * @brief 将gpio初始化成普通IO输入
+ * @param name  引脚名
+ */
+void gpio_init_input(const char *name)
+{
+    const struct pin_index *index;
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    index = get_pin_from_name(name);
+
+    /* 初始化对应的时钟 */
+    __init_gpio_clk(index->gpio);
+    GPIO_InitStruct.Pin = index->pin;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+
+    HAL_GPIO_Init(index->gpio, &GPIO_InitStruct);
+}
+
+/**
  * @brief 将gpio初始化成普通IO输出
  * @param name  引脚名
  */
@@ -395,6 +416,27 @@ void gpio_init_output(const char *name)
     GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_MEDIUM;
+
+    HAL_GPIO_Init(index->gpio, &GPIO_InitStruct);
+}
+
+/**
+ * @brief 将gpio初始化成开漏输出
+ * @param name  引脚名
+ */
+void gpio_init_output_od(const char *name)
+{
+    const struct pin_index *index;
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    index = get_pin_from_name(name);
+
+    /* 初始化对应的时钟 */
+    __init_gpio_clk(index->gpio);
+    GPIO_InitStruct.Pin = index->pin;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
 
     HAL_GPIO_Init(index->gpio, &GPIO_InitStruct);
 }
@@ -430,7 +472,7 @@ void gpio_init_af_in(const char *name)
     HAL_GPIO_Init(index->gpio, &GPIO_InitStruct);
 }
 
-void gpio_init_exti(const char *name)
+void gpio_init_exti(const char *name, uint32_t mode)
 {
     const struct pin_index *index;
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -441,7 +483,7 @@ void gpio_init_exti(const char *name)
     __init_gpio_clk(index->gpio);
 
     GPIO_InitStruct.Pin = index->pin;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+    GPIO_InitStruct.Mode = mode;
     GPIO_InitStruct.Pull = GPIO_PULLUP;
 
 
@@ -453,7 +495,7 @@ void gpio_init_exti(const char *name)
     __HAL_GPIO_EXTI_CLEAR_IT(index->pin);
 }
 
-void gpio_init_exti_falling(const char *name)
+void gpio_init_exti_falling(const char *name, uint32_t mode)
 {
     const struct pin_index *index;
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -464,7 +506,7 @@ void gpio_init_exti_falling(const char *name)
     __init_gpio_clk(index->gpio);
 
     GPIO_InitStruct.Pin = index->pin;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+    GPIO_InitStruct.Mode = mode;
     GPIO_InitStruct.Pull = GPIO_PULLUP;
 
     HAL_GPIO_Init(index->gpio, &GPIO_InitStruct);
@@ -493,4 +535,14 @@ void gpio_write_output(const char *name, GPIO_PinState PinState)
     RT_ASSERT(index != RT_NULL);
 
     HAL_GPIO_WritePin(index->gpio, index->pin, PinState);
+}
+
+void gpio_write_output_triggle(const char *name)
+{
+    const struct pin_index *index;
+    index = get_pin_from_name(name);
+
+    RT_ASSERT(index != RT_NULL);
+
+    HAL_GPIO_TogglePin(index->gpio, index->pin);
 }

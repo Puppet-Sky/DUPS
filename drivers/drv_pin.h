@@ -37,12 +37,15 @@ struct rt_pin_irq_hdr
 const struct pin_index *get_pin(uint8_t pin);
 uint8_t get_index_by_name(const char* pin_name);
 const struct pin_index *get_pin_from_name(const char* pin_name);
+void gpio_init_input(const char *name);
 void gpio_init_output(const char *name);
-void gpio_init_exti(const char *name);
-void gpio_init_exti_falling(const char *name);
+void gpio_init_output_od(const char *name);
+void gpio_init_exti(const char *name, uint32_t mode);
+void gpio_init_exti_falling(const char *name, uint32_t mode);
 void gpio_init_analog(const char *name);
 void gpio_init_af_in(const char *name);
 
 GPIO_PinState gpio_read_input(const char *name);
+void gpio_write_output_triggle(const char *name);
 void gpio_write_output(const char *name, GPIO_PinState PinState);
 #endif /* DRIVERS_DRV_PIN_H_ */

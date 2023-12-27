@@ -1,0 +1,331 @@
+/*
+ * Copyright (c) 2006-2021, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Change Logs:
+ * Date           Author       Notes
+ * 2023-11-14     18197       the first version
+ */
+#ifndef APPLICATIONS_GLOBAL_H_
+#define APPLICATIONS_GLOBAL_H_
+#include <rtthread.h>
+#include <stdint.h>
+
+/* ***************************************** 宏定义参数设置 开始*************************************** */
+#define     MAX_OUTPUT_CHANNEL          8           // 本安输出最大路数， 暂定为8
+#define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
+#define     APPLICATION_ADDRESS         (0x8000000)
+
+#define     POWER_BOARD_SOFTWARE_VERSION    108
+#define     HARDWARE_VERSION                100
+
+/*-------------- GLOBAL 线程设置 -------------*/
+#define Global_THREAD_STACK_SIZE  512
+#define Global_THREAD_PRIORITY    10
+#define Global_THREAD_TICK        5
+
+/*-------------- LCD线程设置 --------------*/
+#define LCD_THREAD_STACK_SIZE  640
+#define LCD_THREAD_PRIORITY    10
+#define LCD_THREAD_TICK        20
+
+#define LCD_DEVICE_NAME         "uart4"
+
+
+/*-------------- BMS 线程设置 -------------*/
+#define BMS_THREAD_STACK_SIZE  512
+#define BMS_THREAD_PRIORITY    10
+#define BMS_THREAD_TICK        20
+
+#define BMS_DEVICE_NAME         "uart2"
+
+#define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
+#define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
+#define BMS_SYNC_SIZE      (4)
+#define BMS_COMM_BUF_SIZE  (128)            //BMS 通讯缓冲区大小
+
+/*-------------- PB 线程设置 --------------*/
+#define PB_THREAD_STACK_SIZE  768
+#define PB_THREAD_PRIORITY    10
+#define PB_THREAD_TICK        20
+
+#define ADC_SAMPLE_COUNT      90
+
+typedef enum
+{
+    BMS_NORMAL,
+    BMS_DISCONNECT,
+    BMS_HEAD_ERROR,
+    BMS_CRC_ERROR
+}BMS_Status_e;
+
+typedef enum
+{
+    POWER_BOARD_NORMAL = 0x00,
+    POWER_BOARD_CHARGE,
+    POWER_BOARD_DISCHARG,
+    POWER_BOARD_MAINTAIN_DISCHARGE,
+    POWER_BOARD_CHARGING_ALARM,                  // 设备充电异常
+    POWER_BOARD_DISCHARGING_ALARM,               // 设备放电异常
+    POWER_BOARD_BATTERY_ERROR,                   // 设备电池故障， 充放电都不能进行
+}Power_Board_e;
+
+typedef enum
+{
+    GATEWAY_NORMAL,
+}Gateway_Status_e;
+
+/* ***************************************** 宏定义参数设置 结束 *************************************** */
+// 报警状态信息
+typedef struct Power_Board_Alarm
+{
+    uint8_t TriggerTimes;               // 连续触发次数
+    uint8_t AlarmFlag;                  // 报警标识号            短时间连续触发N次，不允许消警
+    uint8_t PermitTimes;                // 允许连续触发的次数
+    rt_tick_t   TriggerTimestamp;       // 触发记录时间戳
+    rt_tick_t   FirstTriggerTime;       // 记录第一次触发时间戳
+}*Power_Board_Alarm_t;
+
+typedef enum
+{
+    ALARM_UNSET = 0,                    // 未报警
+    ALARM_SET,                          // 报警，可以取消
+    ALARM_SET_LOCK,                     // 报警，死锁
+}Alarm_Flag_e;
+
+typedef enum
+{
+    // 禁止充电
+    ALARM_OVERCHARGING = 0x00,              // 充电过流
+    ALARM_BMS_CHARGE_PROTECT,               // 充电保护
+    ALARM_BMS_CHARGE_PROTECT_FAIL,          // 充电保护失效       务必保证此为最后一个
+
+    // 禁止放电
+    ALARM_OVERDISCHARGING,                  // 放电过流
+    ALARM_BMS_DISCHARGE_PROTECT,            // 放电保护
+//    ALARM_BMS_MAINTAIN_PROTECT,             // 维护放电截止保护
+    ALARM_BMS_DISCHARGE_PROTECT_FAIL,       // 放电保护失效       务必保证此为最后一个
+
+    // 充放电都禁止
+    ALRAM_BMS_OVERTEMP,                     // 电池过温
+    ALARM_BMS_UNDERTEMP,                    // 电池欠温
+    ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
+    ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
+    ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
+
+    ALARM_ALL
+
+}ALARM_e;
+
+// 设备状态枚举名
+typedef enum Device_Status
+{
+    DEVICE_STATUS_NORMAL = 0x00,        // 正常
+    DEVICE_STATUS_CHARGING,             // 电池充电
+    DEVICE_STATUS_DISCHARGING,          // 电池放电
+    DEVICE_STATUS_MANTAINOUS_DISCHARGING, //维护放电
+    DEVICE_STATUS_ABNORMAL,             // 设备异常
+}Device_Status_e;
+
+//功率板向数据中心同步数据
+typedef struct Power_Board_Data
+{
+    unsigned char OverChargeFlag : 1;       // 充电过流标志
+    unsigned char OverDisachargeFlag : 1;   // 放电过流标志
+    Power_Board_e DeviceStatus;       // 设备状态
+    uint16_t    ChargingCurrent;        // 充电电流
+    uint16_t    DischargingCurrent;     // 放电电流
+    uint32_t    ControlFlag;            // 报警状态控制位
+
+}Power_Board_Data_t;
+
+typedef enum
+{
+    SLOT_STATUS_INIT = 0x00,        // 刚初始化
+    SLOT_STATUS_NORMAL,             // 正常通讯
+    SLOT_STATUS_CLOSE,              // 输出槽关闭
+    SLOT_STATUS_ERROR,             // 通讯有误
+}Slotstatus_e;
+
+typedef struct
+{
+    uint16_t Voltage;
+    uint16_t Current;
+    Slotstatus_e Status;
+}SingleSlotData_t;
+
+// 输出槽采集的数据
+typedef struct Output_Slot_Data
+{
+    uint16_t    OutputControlFlag;      // 8路本安输出控制标志, 前8位有效
+    uint16_t    OutputData[8][2];       // 8路本安输出电流电压
+    SingleSlotData_t SingleData[MAX_OUTPUT_CHANNEL];    // 8路本安输出槽数据
+}Output_Slot_Data_t;
+
+#pragma pack(1)
+typedef struct UpdateBatteryDataType
+{
+    uint16_t    bat_voltage_single;
+    int16_t     bat_temp;
+    uint8_t     bat_balance_status;
+}UpdateBatteryDataType_t;
+
+// BMS向数据中心同步数据
+typedef struct BMS_Data
+{
+    uint16_t bat_voltage_total;    // 电池总电压(单位：mV)
+    uint8_t bat_capiaity;    // 电池容量(0~100)
+    uint8_t bat_health;      // 电池健康状况(0~100)
+    uint16_t bat_charge_current;    //电池充电电流
+    uint16_t bat_discharge_current; //电池放电电流
+    uint16_t charge_time;    // 预计充电时间(单位：min)
+    uint16_t discharge_time; // 预计放电时间(单位：min)
+    uint16_t abnormal_alarm; // 异常报警
+    uint16_t bat_line_open;              // 电池采集线开路标志
+    uint16_t temp_line_open;             // 温度采集线开路标志
+    uint16_t insulation_resistance_Rp;   // 正端绝缘电阻
+    uint16_t insulation_resistance_Rn;   // 负端绝缘电阻
+    uint8_t bat_num;         // 电池数量
+    UpdateBatteryDataType_t bat_data[16];
+}BMS_Data_t;
+#pragma pack()
+
+// 电流电压校准拟合参数
+typedef struct Parameter_Fitting
+{
+    float a;                            // 比例系数
+    float b;                            // 漂移系数
+    uint16_t ZeroDrift;                 // 零点漂移 充电时，采样值低于漂移值; 放电时，采样值高于漂移值
+}Parameter_Fitting_t;
+
+//功率板设置参数
+typedef struct Power_Board_Parameter
+{
+    uint16_t    OverChargingThreshold;      // 充电过流阈值
+    uint16_t    OverDischargingThreshold;   // 放电过流阈值
+    Parameter_Fitting_t ChargingFitting;    // 充电电流拟合参数
+    Parameter_Fitting_t DisChargingFitting; // 放电电流参数拟合
+}Power_Board_Parameter_t;
+
+// 设备运行参数
+
+typedef struct Device_Running_Parameter
+{
+    uint16_t    BoardSoftwareVersion;       // 控制板软件版本
+    uint16_t    BMSSoftware;                // BMS软件版本
+    uint16_t    HardwareVersion;            // 硬件版本
+
+    uint16_t    CurrentSampleValue;         // 电流采样值
+
+    BMS_Status_e    BMSStatus;          // BMS 状态
+    Gateway_Status_e GatewayStatus;     // 网关状态
+}Device_Running_Parameter_t;
+
+// 设备需要进行保存的参数
+typedef struct Device_Saving_Parameter
+{
+    uint32_t                    DeviceNumber;           // 设备编号
+    uint16_t                    GatewayAddress;         // 网关Modbus地址
+    uint16_t                    DeviceCatagory;         // 设备类型
+    Power_Board_Parameter_t     PowerBoardSetting;      // 功率板参数设置
+
+    uint16_t                    ParameterCRC;           // 参数校验位
+}Device_Saving_Parameter_t;
+
+
+/* WatchDog 事件*/
+#define WATCHDOG_MAIN_CONTROL_EVENT         (0x0001 << 0)               // 主控程序运行正常
+#define WATCHDOG_BMS_EVENT                  (0x0001 << 1)               // BMS程序运行正常
+#define WATCHDOG_SCREEN_EVENT               (0x0001 << 2)               // 显示屏程序运行正常
+#define WATCHDOG_MODBUS_EVENT               (0x0001 << 3)               // MODBUS程序运行正常
+#define WATCHDOG_INTERPRETE_EVENT           (0x0001 << 4)               // 中断事件处理线程
+
+#define WATCHDOG_ALL_EVENTS                 (WATCHDOG_MAIN_CONTROL_EVENT | WATCHDOG_BMS_EVENT | WATCHDOG_SCREEN_EVENT | WATCHDOG_INTERPRETE_EVENT)
+
+/* 中断事件 */
+#define INTERRUPT_IR_K1_EVENT                (0x0001 << 0)               // 红外遥控输入线检测       DEL
+#define INTERRUPT_IR_K2_EVENT                (0x0001 << 1)               // ADD
+#define INTERRUPT_IR_K3_EVENT                (0x0001 << 2)               // FUN
+#define INTERRUPT_IR_K4_EVENT                (0x0001 << 3)               // S1
+#define INTERRUPT_IR_K5_EVENT                (0x0001 << 4)               // S2
+#define INTERRUPT_DSG_PROTECT_EVENT          (0x0001 << 5)               // 放电硬件保护检测
+#define INTERRUPT_CHG_PROTECT_EVENT          (0x0001 << 6)               // 充电硬件保护检测
+#define INTERRUPT_AC_INPUT_EVENT             (0x0001 << 7)               // 外部电压输入检测
+#define INTERRUPT_AC_CLOSE_EVENT             (0x0001 << 8)               // 外部交流断开
+
+#define INTERRUPT_ALL_EVENT                  (INTERRUPT_IR_K1_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K3_EVENT | INTERRUPT_IR_K4_EVENT | INTERRUPT_IR_K5_EVENT |\
+                                              INTERRUPT_DSG_PROTECT_EVENT | INTERRUPT_CHG_PROTECT_EVENT | INTERRUPT_AC_INPUT_EVENT | INTERRUPT_AC_CLOSE_EVENT)
+
+/* 按键中断重映射 */
+#define REMOTE_KEY_DEL_EVENT                   (0x0001 << 0)
+#define REMOTE_KEY_ADD_EVENT                    (0x0001 << 1)
+#define REMOTE_KEY_FUNC_EVENT                    (0x0001 << 2)
+#define REMOTE_KEY_S1_EVENT                     (0x0001 << 3)
+#define REMOTE_KEY_S2_EVENT                     (0x0001 << 4)
+
+#define REMOTE_KEY_ALL_EVENT                    (REMOTE_KEY_FUNC_EVENT | REMOTE_KEY_DEL_EVENT | REMOTE_KEY_ADD_EVENT | REMOTE_KEY_S1_EVENT | REMOTE_KEY_S2_EVENT)
+
+
+/* 数据同步事件 */
+#define SYNCH_MAIN_CONTROL_EVENT            (0x0001 << 0)               // 主控程序数据更新
+#define SYNCH_BMS_EVENT                     (0x0001 << 1)               // BMS程序数据更新
+#define SYNCH_SLOT_EVENT                    (0x0001 << 2)               // 本安输出槽数据同步完成
+#define SYNCH_SLOT_CONTROL_EVENT            (0x0001 << 3)               // 本安输出控制脚
+
+/* 设备状态事件 */
+#define DEVICE_STATUS_NORMAL_EVENT          (0x0001 << 0)               // 设备正常状态
+#define DEVICE_STATUS_CHARGING_EVENT        (0x0001 << 1)               // 设备充电状态
+#define DEVICE_STATUS_DISCHARGING_EVENT     (0x0001 << 2)               // 设备放电状态
+#define DEVICE_STATUS_MAINTAIN_EVENT        (0x0001 << 3)               // 设备维护放电状态
+
+/* BMS状态事件 */
+#define BMS_STATUS_NORMAL_EVENT             (0x0001 << 0)               // BMS 正常状态事件
+#define BMS_STATUS_ABNORMAL_EVENT           (0x0001 << 1)               // BMS 异常状态事件
+
+typedef struct Device_Event_Parameter
+{
+    struct rt_event WatchDogEvent;                      // 看门狗事件
+    struct rt_event InterruptEvent;                     // 中断响应事件
+    struct rt_event InterruptEventAntiShake;            // 中断事件防抖
+    struct rt_event SynchDataEvent;                     // 数据同步事件
+    struct rt_event DeviceStatusEvent;                  // 设备状态事件
+    struct rt_event BMSStatusEvent;                     // BMS状态事件
+}Device_Event_Parameter_t;
+
+//整个工程的数据中心，全部的需要交互的数据都从这里面获取
+typedef struct Data_Center
+{
+    Device_Running_Parameter_t  RunningParameter;       // 运行参数
+    Device_Saving_Parameter_t   DeviceParameter;        // 设备保存的全部参数
+    Power_Board_Data_t          PowerBoardData;         // 功率板采集数据
+    Output_Slot_Data_t          OutputSlotData;         // 8路本安输出槽输出电压电流
+    BMS_Data_t                  BMSData;                // BMS 数据
+    Device_Event_Parameter_t    DeviceEvent;            // 设备事件变量
+}Data_Center_t;
+
+
+
+rt_event_t get_interrupt_event(void);
+rt_event_t get_interrupt_anti_shake_event(void);
+rt_event_t get_watchdog_event(void);
+rt_event_t get_synch_data_event(void);
+rt_event_t get_device_status_event(void);
+rt_event_t get_bms_status_event(void);
+Power_Board_Parameter_t *get_power_baord_setting(void);
+Data_Center_t *get_data_center_info(void);
+Output_Slot_Data_t *get_slot_data(void);
+
+
+rt_err_t set_alarm_state(Power_Board_Alarm_t Alarm);
+rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm);
+
+
+void save_device_paramter(void);
+
+/************************************数据处理算法调用***************************************************/
+void gaussian_filter(uint16_t  *data, uint16_t data_len);
+void bubble_sortArray(uint16_t *arr, int size);
+uint16_t crc_cumulative_sum(const void *Data, uint16_t size);
+void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size);
+#endif /* APPLICATIONS_GLOBAL_H_ */

@@ -9,48 +9,55 @@
  */
 
 #include <rtthread.h>
+#include <stm32f1xx_hal.h>
 
 #define DBG_TAG "main"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
 
+#include "board.h"
+#include "drv_pin.h"
+
+#include "soft_iic.h"
+#include "output_slot.h"
+IWDG_HandleTypeDef hiwdg;
+void IWDG_init(uint16_t TimeoutTick);
+
 int main(void)
 {
-    int count = 1;
+    extern void __init_control_board_gpio(void);
+    rt_event_t WatchdogEvrnt = get_watchdog_event();
+    rt_uint32_t RecvEvents= 0;
 
-    char *DeviceName[] = {"uart1", "uart2", "uart3"};
+    rt_thread_delay(10);
+    __init_control_board_gpio();
+//    IWDG_init(3);
 
-    rt_device_t Device[3] = {0};
-
-    for(int i = 0; i < 3; i++)
+    while (1)
     {
-        Device[i] = rt_device_find(DeviceName[i]);
-
-        if (Device[i] != RT_NULL && rt_device_open(Device[i], RT_DEVICE_OFLAG_RDWR) == RT_EOK)
+        if(rt_event_recv(WatchdogEvrnt, WATCHDOG_ALL_EVENTS, RT_EVENT_FLAG_CLEAR | RT_EVENT_FLAG_AND, RT_WAITING_FOREVER, &RecvEvents) == RT_EOK)
         {
-            LOG_D("%s init OK", DeviceName[i]);
+            HAL_IWDG_Refresh(&hiwdg);
+            gpio_write_output_triggle(WDG);
         }
-        else
-        {
-            if (Device[i] != RT_NULL){
-                /* close old finsh device */
-                rt_device_close(Device[i]);
-            }
-            LOG_E("Can not find device: %s\n", DeviceName[i]);
-        }
-    }
-
-    while (count++)
-    {
-        LOG_D("Hello RT-Thread!");
-
-        for(int i = 0; i < 3; i++)
-        {
-            rt_device_write(Device[i], 0, DeviceName[i], 6);
-        }
-
-        rt_thread_mdelay(1000);
+        rt_thread_mdelay(500);
     }
 
     return RT_EOK;
+}
+
+void IWDG_init(uint16_t TimeoutTick)
+{
+    uint16_t LoadTick = (TimeoutTick * 40000)/64;
+    // 初始化独立看门狗
+    hiwdg.Instance = IWDG;
+    hiwdg.Init.Prescaler = IWDG_PRESCALER_64; // 设置分频值
+    hiwdg.Init.Reload = LoadTick; // 设置重载值
+    if (HAL_IWDG_Init(&hiwdg) != HAL_OK) {
+      Error_Handler();
+    }
+
+//    __HAL_RCC_DBGMCU_CLK_ENABLE();  //打开时钟
+    __HAL_DBGMCU_FREEZE_IWDG();   //调试模式下，冻结看门狗计数器时钟
+//    __HAL_RCC_DBGMCU_CLK_DISABLE();   //关闭时钟
 }

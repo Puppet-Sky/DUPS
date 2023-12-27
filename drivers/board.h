@@ -86,6 +86,73 @@ extern "C"
 
 /*-------------------------- UART CONFIG END --------------------------*/
 
+
+/*-------------------------- GPIO CONFIG BEGIN --------------------------*/
+
+// I2C功能引脚定义
+#define CTRL1       "PC8"   // ADS7142 I2C 功能引脚
+#define SCL1        "PC9"
+#define SDA1        "PA8"
+
+#define CTRL2       "PD15"  // ADS7142 I2C 功能引脚
+#define SCL2        "PC6"
+#define SDA2        "PC7"
+
+#define CTRL3       "PD12"  // ADS7142 I2C 功能引脚
+#define SCL3        "PD13"
+#define SDA3        "PD14"
+
+#define CTRL4       "PD9"   // ADS7142 I2C 功能引脚
+#define SCL4        "PD10"
+#define SDA4        "PD11"
+
+#define CTRL5       "PB5"   // ADS7142 I2C 功能引脚
+#define SCL5        "PB6"
+#define SDA5        "PB7"
+
+#define CTRL6       "PB9"   // ADS7142 I2C 功能引脚
+#define SCL6        "PE0"
+#define SDA6        "PE1"
+
+#define CTRL7       "PE4"   // ADS7142 I2C 功能引脚
+#define SCL7        "PE3"
+#define SDA7        "PE2"
+
+#define CTRL8       "PC4"   // ADS7142 I2C 功能引脚
+#define SCL8        "PA7"
+#define SDA8        "PA6"
+
+
+/*----------------- 其他功能引脚定义 ---------------------*/
+// Port A
+#define CDI_AD       "PA3"   // 充放电电流检测
+
+// Port B
+#define DSG_C        "PB0"   // 放电控制开关
+#define CHG_C        "PB1"   // 充电控制开关
+#define WDG          "PB12"  // 看门狗复位引脚
+
+// Port D
+#define IR_K1        "PD0"   // 红外按键信号
+#define IR_K2        "PD1"
+#define IR_K3        "PD2"
+#define IR_K4        "PD3"
+#define IR_K5        "PD4"
+#define RS485_C      "PD7"   // BMS 485 控制脚
+
+// Port E
+#define DSG_P_IN     "PE7"   // 放电保护检测
+#define DSG_P_R      "PE8"   // 放电保护检测复位
+#define CHG_P_IN     "PE9"   // 充电保护检测
+#define CHG_P_R      "PE10"  // 充电保护检测复位
+#define AC_IN        "PE11"  // 交流输入检测
+#define AC_SW        "PE12"  // 外部交流输入控制
+#define DE_RE        "PE15"  // 上位机485控制脚
+
+
+
+
+
 #ifdef __cplusplus
 }
 #endif

@@ -19,6 +19,7 @@
 #define RT_USING_SEMAPHORE
 #define RT_USING_MUTEX
 #define RT_USING_MAILBOX
+#define RT_USING_EVENT
 /* end of Inter-Thread communication */
 
 /* Memory Management */
@@ -27,7 +28,7 @@
 /* end of Memory Management */
 #define RT_USING_DEVICE
 #define RT_USING_CONSOLE
-#define RT_CONSOLE_DEVICE_NAME "uart4"
+#define RT_CONSOLE_DEVICE_NAME "uart1"
 #define RT_CONSOLEBUF_SIZE 256
 #define RT_VER_NUM 0x30104
 /* end of RT-Thread Kernel */
