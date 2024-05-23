@@ -198,8 +198,7 @@ typedef struct
 
 Slot_Device_Init SlotDevice[] =
 {
-        IIC_DEVICE(1), IIC_DEVICE(2), IIC_DEVICE(3), IIC_DEVICE(4),
-        IIC_DEVICE(5), IIC_DEVICE(6), IIC_DEVICE(7), IIC_DEVICE(8)
+        IIC_DEVICE(1), IIC_DEVICE(2), IIC_DEVICE(3), IIC_DEVICE(4)
 };
 
 void slot_init(void)

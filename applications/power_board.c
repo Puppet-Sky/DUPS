@@ -67,15 +67,58 @@ FlagStatus    get_maintain_discharge_flag(void)
         return RESET;
 }
 
-void __exter_pin_control(void)
+/**
+ * 控制充电机开关
+ * @param State
+ */
+void charger_control(FunctionalState State)
 {
-    gpio_write_output(AC_SW, !PowerBaordInfo.ACInputEnable);
-    gpio_write_output(CHG_C, PowerBaordInfo.ChargeEnable);
-    gpio_write_output(DSG_C, PowerBaordInfo.DischargEnable);
-    gpio_write_output(CHG_P_R, PowerBaordInfo.ChargeProtectReset);
-    gpio_write_output(DSG_P_R, PowerBaordInfo.DischargeProtectReset);
+
 }
 
+/**
+ * 控制逆变器开关
+ * @param State
+ */
+void inverter_control(FunctionalState State)
+{
+
+}
+
+void __exter_pin_control(void)
+{
+    gpio_write_output(CHARGE_CONTROL, PowerBaordInfo.ChargeEnable);
+    gpio_write_output(BAT_CONTROL, PowerBaordInfo.DischargEnable);
+
+    charger_control(PowerBaordInfo.ChargeEnable);
+    inverter_control(PowerBaordInfo.DischargEnable);
+}
+
+#define ALARAM_SETTING_MAPPING(x, y)    \
+        {\
+                .TriggerTimes = 0,\
+                .PermitTimes = x,\
+                .AlarmFlag = ALARM_UNSET,\
+                .PermitTimeout = y,\
+                .TriggerTimestamp = 0,\
+                .FirstTriggerTime = 0\
+        }
+
+struct Power_Board_Alarm DEFAULT_SETTING[ALARM_ALL] = {
+        ALARAM_SETTING_MAPPING(3, 60000),           // 充电过流
+        ALARAM_SETTING_MAPPING(1, 60000),           // BMS充电保护
+        ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
+        ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
+        ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
+        ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
+        ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
+        ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
+        ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
+        ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
+        ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
+        ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
+        ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
+};
 
 // 初始化功率板结构体
 void __init_power_board(void)
@@ -94,24 +137,9 @@ void __init_power_board(void)
 
     __exter_pin_control();
 
-    if(gpio_read_input(AC_IN) == GPIO_PIN_RESET)                 // 外部无交流输入, 打开电池供电
-    {
-        PowerBaordInfo.ChargeEnable = DISABLE;
-        PowerBaordInfo.DischargEnable = ENABLE;
-        PowerBaordInfo.ACInputStatus = RESET;
-        PowerBaordInfo.DeviceStatus = DEVICE_STATUS_DISCHARGING;
-    }
-    else                                                // 正常启动状态
-    {
-        PowerBaordInfo.ChargeEnable = ENABLE;
-        PowerBaordInfo.DischargEnable = ENABLE;
-        PowerBaordInfo.ACInputStatus = SET;
-        PowerBaordInfo.DeviceStatus = DEVICE_STATUS_NORMAL;
-    }
-
     for (int i  = 0; i < ALARM_ALL; i++ )
     {
-        PowerBaordInfo.AlarmStatus[i].PermitTimes = 3;
+        PowerBaordInfo.AlarmStatus[i] = DEFAULT_SETTING[i];
     }
 
 }
@@ -122,76 +150,11 @@ DMA_HandleTypeDef hdma_adc1;
 uint16_t ADCSampleBuff[ADC_SAMPLE_COUNT] = {0};
 uint8_t dma_compelte_flag = 0;      // DMA 传输完成标志位
 
-void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
-{
-    dma_compelte_flag = 1;
-}
-
 void __init_adc_dma(void)
-{
-    /* Peripheral clock enable */
-    __HAL_RCC_ADC1_CLK_ENABLE();
-    __HAL_RCC_DMA1_CLK_ENABLE();
-
-    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
-    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
-
-    /* ADC1 DMA Init */
-    /* ADC1 Init */
-    hdma_adc1.Instance = DMA1_Channel1;
-    hdma_adc1.Init.Direction = DMA_PERIPH_TO_MEMORY;
-    hdma_adc1.Init.PeriphInc = DMA_PINC_DISABLE;
-    hdma_adc1.Init.MemInc = DMA_MINC_ENABLE;
-    hdma_adc1.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
-    hdma_adc1.Init.MemDataAlignment = DMA_MDATAALIGN_HALFWORD;
-    hdma_adc1.Init.Mode = DMA_NORMAL;
-    hdma_adc1.Init.Priority = DMA_PRIORITY_MEDIUM;
-//    hdma_adc1.XferCpltCallback = dma_XferCpltCallback;
-//    hdma_adc1.XferHalfCpltCallback = RT_NULL;
-    if (HAL_DMA_Init(&hdma_adc1) != HAL_OK)
-    {
-        RT_ASSERT(RT_FALSE);
-    }
-
-    __HAL_LINKDMA(&hadc1, DMA_Handle, hdma_adc1);
-}
+{}
 
 void __init_adc_sample(void)
-{
-    ADC_ChannelConfTypeDef sConfig = {0};
-
-    __HAL_RCC_ADC1_CLK_ENABLE();
-
-    hadc1.Instance = ADC1;
-    hadc1.Init.ScanConvMode = ADC_SCAN_DISABLE;
-    hadc1.Init.ContinuousConvMode = ENABLE;
-    hadc1.Init.DiscontinuousConvMode = DISABLE;
-    hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
-    hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
-    hadc1.Init.NbrOfConversion = 1;
-    if (HAL_ADC_Init(&hadc1) != HAL_OK)
-    {
-      Error_Handler();
-    }
-
-    /** Configure Regular Channel
-    */
-    sConfig.Channel = ADC_CHANNEL_3;
-    sConfig.Rank = ADC_REGULAR_RANK_1;
-    sConfig.SamplingTime = ADC_SAMPLETIME_71CYCLES_5;
-    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
-    {
-      Error_Handler();
-    }
-
-    __init_adc_dma();
-
-    if(HAL_OK != HAL_ADCEx_Calibration_Start(&hadc1))
-        LOG_E("ADC calibration error\n");
-
-    // 开始传输数据
-    HAL_ADC_Start_DMA(&hadc1, (uint32_t*)&ADCSampleBuff, (ADC_SAMPLE_COUNT));
-}
+{}
 
 void DMA1_Channel1_IRQHandler(void)
 {
@@ -235,84 +198,8 @@ void adc_value_convert_to_VC(uint16_t value)
     PowerBaordInfo.CurrentUpdateFlag = SET;
 }
 
-
-struct rt_timer CHG_resume_timer;
-struct rt_timer DSG_resume_timer;
-
-void chg_resume_func(void *parameter)
-{
-    gpio_write_output(CHG_P_R, GPIO_PIN_RESET);
-}
-
-void dsg_resume_func(void *parameter)
-{
-    gpio_write_output(DSG_P_R, GPIO_PIN_RESET);
-}
-
 void adc_handle(void)              // 处理adc采样数据
-{
-    uint32_t TempSum = 0;
-    uint16_t Average = 0;
-    rt_err_t Result;
-    // 获取参数
-    Power_Board_Parameter_t *Setting = &get_data_center_info()->DeviceParameter.PowerBoardSetting;
-
-    gaussian_filter(ADCSampleBuff, ADC_SAMPLE_COUNT);       // 高斯滤波
-    bubble_sortArray(ADCSampleBuff, ADC_SAMPLE_COUNT);
-
-    for(int i = 3; i < ADC_SAMPLE_COUNT - 3; i++)
-        TempSum += ADCSampleBuff[i];
-
-    Average = (uint16_t)(TempSum/(ADC_SAMPLE_COUNT - 6));
-
-    adc_value_convert_to_VC(Average);
-
-    // 检查电流是否过流
-    if(PowerBaordInfo.ChargeCurrent > Setting->OverChargingThreshold)
-    {
-        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
-        PowerBaordInfo.OverCharging = SET;
-    }
-    else
-    {
-        Result = power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_UNSET);
-
-        // 当硬件充电保护被打开时，消警要置位
-        if(PowerBaordInfo.ChargeProetctStatus == SET && Result == RT_EOK)
-        {
-            gpio_write_output(CHG_P_R, GPIO_PIN_SET);
-            rt_timer_start(&CHG_resume_timer);
-
-            PowerBaordInfo.ChargeProetctStatus = RESET;
-            PowerBaordInfo.OverCharging = RESET;
-        }
-    }
-
-    if(PowerBaordInfo.DischargeCurrent > Setting->OverDischargingThreshold)
-    {
-        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
-        PowerBaordInfo.OverDischarging = SET;
-    }
-    else
-    {
-        Result = power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
-
-        // 当硬件充电保护被打开时，消警要置位
-        if(PowerBaordInfo.DischargeProetctStatus == SET && Result == RT_EOK)
-        {
-            gpio_write_output(DSG_P_R, GPIO_PIN_SET);
-            rt_timer_start(&DSG_resume_timer);
-
-            PowerBaordInfo.DischargeProetctStatus = RESET;
-            PowerBaordInfo.OverDischarging = RESET;
-        }
-    }
-
-    // 更新设备电流更新标志
-    PowerBaordInfo.CurrentUpdateFlag = SET;
-
-    HAL_ADC_Start_DMA(&hadc1, (uint32_t*)&ADCSampleBuff, (ADC_SAMPLE_COUNT));
-}
+{}
 
 rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 {
@@ -327,6 +214,11 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
             break;
         case ALARM_SET_LOCK:
             return RT_EOK;
+
+        // 强制消警
+        case ALARM_CLEAR_FORCE:
+            Result = manaul_reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
+            break;
     }
 
     if(Result != RT_EOK)
@@ -348,7 +240,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
             SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
         }
-        else if(Flag == ALARM_UNSET)
+        else if(Flag == ALARM_UNSET || Flag == ALARM_CLEAR_FORCE)
         {
             CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
@@ -360,37 +252,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 
 void event_interrupt_handle(void)
 {
-    rt_event_t Revent = get_interrupt_anti_shake_event();
-    rt_uint32_t ReceiveEvent = 0;
 
-    if(rt_event_recv(Revent, INTERRUPT_DSG_PROTECT_EVENT | INTERRUPT_CHG_PROTECT_EVENT | INTERRUPT_AC_INPUT_EVENT | INTERRUPT_AC_CLOSE_EVENT,
-            RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &ReceiveEvent) == RT_EOK)
-    {
-        // 触发硬件过流保护
-        if(ReceiveEvent & INTERRUPT_DSG_PROTECT_EVENT)
-        {
-            power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
-            PowerBaordInfo.DischargeProetctStatus = SET;                        // 触发硬件保护
-            PowerBaordInfo.OverDischarging = SET;
-        }
-        // 触发硬件充电过流保护
-        if(ReceiveEvent & INTERRUPT_CHG_PROTECT_EVENT)
-        {
-            power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
-            PowerBaordInfo.ChargeProetctStatus = SET;                           // 触发硬件保护
-            PowerBaordInfo.OverCharging = SET;
-        }
-        // 外部交流接入
-        if(ReceiveEvent & INTERRUPT_AC_INPUT_EVENT)
-        {
-            PowerBaordInfo.ACInputStatus = SET;                                 // 外部交流输入
-        }
-        // 外部交流关闭
-        if(ReceiveEvent & INTERRUPT_AC_CLOSE_EVENT)
-        {
-            PowerBaordInfo.ACInputStatus = RESET;                               // 外部无交流输入
-        }
-    }
 }
 
 // 状态机为 NORMAL时的状态切换函数
@@ -511,60 +373,87 @@ void synch_power_board_to_data_center(void)
     }
 }
 
+/**
+ * @brief 处理ADC采集数据
+ */
+void _adc_task(void)
+{
+    static rt_tick_t PBAdcTick = 0;        // 记录ADC线程时间戳
+
+    // 100ms 处理一次ADC 采集
+    if(rt_tick_get() - PBAdcTick > 100)
+    {
+        // 处理充电放电电流数据
+        adc_handle();
+        PBAdcTick = rt_tick_get();
+    }
+}
+
+/**
+ * 处理中断以及实时状态更新
+ */
+void _update_task(void)
+{
+    // 更新状态标志位
+    event_interrupt_handle();
+
+    // 更新数据到数据中心
+    synch_power_board_to_data_center();
+
+    // 切换设备状态
+    update_device_status_handle();
+}
+
+/**
+ * 处理8路安全栅输出槽
+ */
+void _slot_task(void)
+{
+    static rt_tick_t PBUpdateTick = 0;     // 记录设备信息更新时间戳
+    if(rt_tick_get() - PBUpdateTick > 500)
+    {
+        // 500 ms 读取一次输出槽信息
+        slot_read();
+
+        PBUpdateTick = rt_tick_get();
+    }
+}
+
+/**
+ * @brief 打印日志信息
+ */
+void _pirnt_log(void)
+{
+    static rt_tick_t PrintTick = 0;        // 打印信息时间戳
+
+    //  打印状态信息
+    if(rt_tick_get() - PrintTick > 1000)
+    {
+        pintf_board_info();
+        PrintTick = rt_tick_get();
+    }
+}
+
 void PB_thread_entry(void *parameter)
 {
-    rt_tick_t PBAdcTick = 0;        // 记录ADC线程时间戳
-    rt_tick_t PBInterTick = 0;      // 记录中断事件时间戳
-    rt_tick_t PBUpdateTick = 0;     // 记录设备信息更新时间戳
-    rt_tick_t PrintTick = 0;        // 打印信息时间戳
     rt_event_t SendEvent = get_watchdog_event();
 
     __init_power_board();
     __init_adc_sample();
 
-    rt_timer_init(&CHG_resume_timer, "CHGT", chg_resume_func, RT_NULL, 100, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
-    rt_timer_init(&DSG_resume_timer, "DSGT", dsg_resume_func, RT_NULL, 100, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
-
     while(1)
     {
-        // 100ms 处理一次ADC 采集
-        if(rt_tick_get() - PBAdcTick > 100 && dma_compelte_flag)
-        {
-            dma_compelte_flag = 0;
-            // 处理充电放电电流数据
-            adc_handle();
-            PBAdcTick = rt_tick_get();
-        }
+        // 100ms 处理一次
+        _adc_task();
 
-        // 100ms 处理一次中断事件切换
-//        if(rt_tick_get() - PBInterTick > 100)
-        if(1)
-        {
-            // 更新状态标志位
-            event_interrupt_handle();
+        // 实时处理
+        _update_task();
 
-            // 更新数据到数据中心
-            synch_power_board_to_data_center();
-            PBInterTick = rt_tick_get();
-            UNUSED(PBInterTick);
-        }
+        // 500ms 处理一次安全栅输出
+        _slot_task();
 
-        if(rt_tick_get() - PBUpdateTick > 500)
-        {
-            update_device_status_handle();
-
-            // 500 ms 读取一次输出槽信息
-            slot_read();
-
-            PBUpdateTick = rt_tick_get();
-        }
-
-        // 打印状态信息
-        if(rt_tick_get() - PrintTick > 1000)
-        {
-            pintf_board_info();
-            PrintTick = rt_tick_get();
-        }
+        // 1000ms 打印日志
+        _pirnt_log();
 
         rt_event_send(SendEvent, WATCHDOG_MAIN_CONTROL_EVENT);
         rt_thread_delay(10);

@@ -54,7 +54,6 @@ rt_bool_t _bms_send_one_frame_data(const void* data_buf, uint16_t data_len)
 
     RT_ASSERT((data_buf != RT_NULL) && (data_len != 0));
 
-    gpio_write_output(bms.ControlPin, GPIO_PIN_SET);
     while (left_size > 0)
     {
         int16_t ret = rt_device_write(bms.device, 0, buf_pos, left_size);
@@ -68,7 +67,6 @@ rt_bool_t _bms_send_one_frame_data(const void* data_buf, uint16_t data_len)
         //LOG_D("left size: %d\r\n", left_size);
     }
     rt_thread_delay(2);
-    gpio_write_output(bms.ControlPin, GPIO_PIN_RESET);
     return (!left_size) ? RT_TRUE : RT_FALSE;
 }
 
@@ -83,58 +81,53 @@ void update_data_center_from_bms(BMS_Data_t *Data)
 
 void BMSAnalyse(void *data)
 {
+
+    // 向数据中心更新BMS数据
     BMSRecievePack_t *Pack = (BMSRecievePack_t *)data;
+    Device_Saving_Parameter_t DeviceData = get_data_center_info()->DeviceParameter;
+    Device_Running_Parameter_t *RunningData = &get_data_center_info()->RunningParameter;
 
     // 向data center 更新数据
     update_data_center_from_bms(&Pack->Data);
 
-    //向modbus寄存器更新数据
-//    modbus_register_update_data_from_bms(&(Pack->Data));
-//    update_screen_data_from_BMS(&(Pack->Data));
-
-//    //充电过流
-//    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-//        power_board_alarm_state_update(BATTERY_STM_OVERCHARGING);
-//    else
-//        power_board_alarm_state_update(BATTERY_STM_OVERCHARGING);
-//
-//    //放电过流
-//    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm))
-//        power_board_alarm_state_update(BATTERY_STM_OVERDISCHARGING);
-//    else
-//        power_board_alarm_state_update(BATTERY_STM_OVERDISCHARGING);
-
+    // 过充报警
+    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
+    else if(Pack->Data.bat_discharge_current > 1000)
+        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_SET);
-    else
-        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_UNSET);
+    // 当有放电电流时清除标志
+    else if(Pack->Data.bat_discharge_current > 1000)
+        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
-    //放电保护失效报警
-    if(IS_BAT_OVERDISCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_SET);
-    else
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_UNSET);
-
-    //过放报警
+    // 过放报警
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+    // 当有充电电流时清除过放报警
+    else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
+
+    // 放电保护失效报警
+    if(IS_BAT_OVERDISCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_SET);
+    // 当有充电电流时清除过放报警
+    else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
+
+    // 放电过流保护
+    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
     else
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_UNSET);
+        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
 
-    //处于维护放电状态，电量低于阈值
-    if(get_maintain_discharge_flag() && Pack->Data.bat_capiaity < 10)
-    {
-//        power_board_alarm_state_update(BATTERY_STM_MAINTAINFUNCTION_PROTECT);
-    }
-
-    //在放电状态，电池电量低于 1 的时候需要进入休眠状态
-//    if(get_battery_stm() == BATTERY_STM_MAINTAINFUNCTION_PROTECT && Pack->Data.bat_capiaity < 1)
-//    {
-//        enter_low_power_mode();
-//    }
-
+    // 充电过流保护
+    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
+    else
+        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_UNSET);
 
     //低温报警
     if(IS_BAT_LOWTEMP_ALARM_SET(Pack->Data.abnormal_alarm))
@@ -149,39 +142,51 @@ void BMSAnalyse(void *data)
         power_board_alarm_state_update(ALRAM_BMS_OVERTEMP, ALARM_UNSET);
 
     //开路报警
-    if(Pack->Data.temp_line_open)
+    if(Pack->Data.temp_line_open1 && Pack->Data.temp_line_open2)
         power_board_alarm_state_update(ALARM_BMS_TEMP_OPEN_CIRCUIT, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_BMS_TEMP_OPEN_CIRCUIT, ALARM_UNSET);
 
     //开路报警
-    if(Pack->Data.bat_line_open)
+    if(Pack->Data.bat_line_open1 && Pack->Data.bat_line_open2)
         power_board_alarm_state_update(ALARM_BMS_VOLTAGE_OPEN_CIRCUIT, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_BMS_VOLTAGE_OPEN_CIRCUIT, ALARM_UNSET);
 
-//    //记录电池是否充满
-//    if(IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm) && Pack->Data.bat_charge_current < 300)
-//        power_board_alarm_state_update(BATTERY_STM_NORMAL);
+    //处于维护放电状态，电量低于阈值, 关闭
+    if(get_maintain_discharge_flag() && Pack->Data.bat_capiaity < DeviceData.ModbusSetting.MaintenanceDischargeThreshold)
+    {
+        // 关闭维护放电
+    }
 
-//    LOG_D("Battery Voltage:             %dmV\n", Pack->Data.bat_voltage_total);
-//    LOG_D("Battery Capacity:            %d%\n", Pack->Data.bat_capiaity);
-//    LOG_D("Battery Healthy:             %d%\n", Pack->Data.bat_health);
-//    LOG_D("Battery charging time:       %d min\n", Pack->Data.charge_time);
-//    LOG_D("Battery discharging time:    %d min\n", Pack->Data.discharge_time);
-//    LOG_D("Battery abnormal flag:       0x%04x\n", Pack->Data.abnormal_alarm);
-//    LOG_D("Battery bat_line_open        %04X", Pack->Data.bat_line_open);
-//    LOG_D("Battery temp_line_open       %04X", Pack->Data.temp_line_open);
-//    LOG_D("Battery insulation Rp:       %dMΩ\n", Pack->Data.insulation_resistance_Rp);
-//    LOG_D("Battery insulation Rn:       %dMΩ\n", Pack->Data.insulation_resistance_Rn);
-//    LOG_D("Battery Number:              %d\n", Pack->Data.bat_num);
-//
-//    for(int i = 0; i < Pack->Data.bat_num; i++)
-//    {
-//        LOG_D("Battery[%02d] Balance:             %d\n", i, Pack->Data.bat_data[i].bat_balance_status);
-//        LOG_D("Battery[%02d] Single Voltage:      %dmV\n",i,  Pack->Data.bat_data[i].bat_voltage_single);
-//        LOG_D("Battery[%02d] temp:                %d\n", i, Pack->Data.bat_data[i].bat_temp);
-//    }
+    // 电池电量低于5%时， 关闭电池输出
+    else if(Pack->Data.bat_capiaity <= 5 && Pack->Data.bat_capiaity > 0)
+        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+
+    // 当电池电量高于10时，容许清除过放报警与低电量状态
+    else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
+    {
+        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_CLEAR_FORCE);
+    }
+
+    // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
+    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+    {
+        // 休眠或者自杀
+        ;
+    }
+
+    // 判定充满状态
+    if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
+            (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
+    {
+        RunningData->FullCapFlag = SET;
+    }
+    // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
+    else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
+    {
+        RunningData->FullCapFlag = RESET;
+    }
 }
 
 /*
@@ -407,8 +412,6 @@ static void Gas_set_device(const char* device_name)
         LOG_E("gas can not find device: %s\n", device_name);
     }
     bms.rx_ind = RT_FALSE;
-
-    bms.ControlPin = RS485_C;
 }
 
 

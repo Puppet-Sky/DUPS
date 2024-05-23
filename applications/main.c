@@ -57,7 +57,5 @@ void IWDG_init(uint16_t TimeoutTick)
       Error_Handler();
     }
 
-//    __HAL_RCC_DBGMCU_CLK_ENABLE();  //打开时钟
     __HAL_DBGMCU_FREEZE_IWDG();   //调试模式下，冻结看门狗计数器时钟
-//    __HAL_RCC_DBGMCU_CLK_DISABLE();   //关闭时钟
 }

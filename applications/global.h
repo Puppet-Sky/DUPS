@@ -30,15 +30,14 @@
 #define LCD_THREAD_PRIORITY    10
 #define LCD_THREAD_TICK        20
 
-#define LCD_DEVICE_NAME         "uart4"
-
+#define LCD_DEVICE_NAME         "uart1"
 
 /*-------------- BMS 线程设置 -------------*/
 #define BMS_THREAD_STACK_SIZE  512
 #define BMS_THREAD_PRIORITY    10
 #define BMS_THREAD_TICK        20
 
-#define BMS_DEVICE_NAME         "uart2"
+#define BMS_DEVICE_NAME         "uart5"
 
 #define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
 #define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
@@ -51,6 +50,22 @@
 #define PB_THREAD_TICK        20
 
 #define ADC_SAMPLE_COUNT      90
+
+/*-------------- UPPER 线程设置 --------------*/
+#define UPPER_THREAD_STACK_SIZE  768
+#define UPPER_THREAD_PRIORITY    10
+#define UPPER_THREAD_TICK        20
+
+#define UPPER_DEVICE_NAME        "uart3"
+
+#define UPPER_TIMEOUT_TICK      (5000)           //通讯超时时间间隔，单位ms
+
+/*-------------- AC Board 线程设置 --------------*/
+#define AB_THREAD_STACK_SIZE  768
+#define AB_THREAD_PRIORITY    10
+#define AB_THREAD_TICK        20
+
+#define AB_DEVICE_NAME        "uart4"
 
 typedef enum
 {
@@ -77,22 +92,24 @@ typedef enum
 }Gateway_Status_e;
 
 /* ***************************************** 宏定义参数设置 结束 *************************************** */
-// 报警状态信息
-typedef struct Power_Board_Alarm
-{
-    uint8_t TriggerTimes;               // 连续触发次数
-    uint8_t AlarmFlag;                  // 报警标识号            短时间连续触发N次，不允许消警
-    uint8_t PermitTimes;                // 允许连续触发的次数
-    rt_tick_t   TriggerTimestamp;       // 触发记录时间戳
-    rt_tick_t   FirstTriggerTime;       // 记录第一次触发时间戳
-}*Power_Board_Alarm_t;
-
 typedef enum
 {
     ALARM_UNSET = 0,                    // 未报警
     ALARM_SET,                          // 报警，可以取消
     ALARM_SET_LOCK,                     // 报警，死锁
-}Alarm_Flag_e;
+    ALARM_CLEAR_FORCE,                   // 强制清除报警
+}Alarm_Flag_e;;
+
+// 报警状态信息
+typedef struct Power_Board_Alarm
+{
+    uint8_t TriggerTimes;               // 连续触发次数
+    uint8_t PermitTimes;                // 允许连续触发的次数
+    Alarm_Flag_e AlarmFlag;             // 报警标识号            短时间连续触发N次，不允许消警
+    rt_tick_t   PermitTimeout;          // 允许的触发间隔
+    rt_tick_t   TriggerTimestamp;       // 触发记录时间戳
+    rt_tick_t   FirstTriggerTime;       // 记录第一次触发时间戳
+}*Power_Board_Alarm_t;
 
 typedef enum
 {
@@ -102,9 +119,9 @@ typedef enum
     ALARM_BMS_CHARGE_PROTECT_FAIL,          // 充电保护失效       务必保证此为最后一个
 
     // 禁止放电
+    ALARM_LOW_CAPCITY,                      // 低电量状态
     ALARM_OVERDISCHARGING,                  // 放电过流
     ALARM_BMS_DISCHARGE_PROTECT,            // 放电保护
-//    ALARM_BMS_MAINTAIN_PROTECT,             // 维护放电截止保护
     ALARM_BMS_DISCHARGE_PROTECT_FAIL,       // 放电保护失效       务必保证此为最后一个
 
     // 充放电都禁止
@@ -112,6 +129,7 @@ typedef enum
     ALARM_BMS_UNDERTEMP,                    // 电池欠温
     ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
+    ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
     ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
 
     ALARM_ALL
@@ -139,6 +157,22 @@ typedef struct Power_Board_Data
     uint32_t    ControlFlag;            // 报警状态控制位
 
 }Power_Board_Data_t;
+
+
+#pragma pack(1)
+typedef struct
+{
+    uint32_t ACVoltage;         // 交流电压，单位0.1mV
+    uint32_t ACCurrent;         // 交流电流，单位0.1mA
+    uint32_t ACPower;           // 有功功率，单位0.1mW
+    uint32_t ACEnergy;          // 有功总电量，单位0.1WH
+    uint32_t PowerFac;          // 功率因素，单位0.001
+    uint32_t CO2Data;           // 二氧化碳排放量，单位0.1g
+    uint32_t Temp;              // 温度，单位0.1℃
+    uint32_t Frequncy;          // 交流电频率， 0.01Hz
+}ACOutputData_t;
+
+#pragma pack()
 
 typedef enum
 {
@@ -182,12 +216,14 @@ typedef struct BMS_Data
     uint16_t charge_time;    // 预计充电时间(单位：min)
     uint16_t discharge_time; // 预计放电时间(单位：min)
     uint16_t abnormal_alarm; // 异常报警
-    uint16_t bat_line_open;              // 电池采集线开路标志
-    uint16_t temp_line_open;             // 温度采集线开路标志
+    uint16_t bat_line_open1;              // 电压采集线 1~16 开路标志
+    uint16_t bat_line_open2;              // 电压采集线 17~32 开路标志
+    uint16_t temp_line_open1;             // 温度采集线 1~16 开路标志
+    uint16_t temp_line_open2;             // 温度采集线 17~32 开路标志
     uint16_t insulation_resistance_Rp;   // 正端绝缘电阻
     uint16_t insulation_resistance_Rn;   // 负端绝缘电阻
     uint8_t bat_num;         // 电池数量
-    UpdateBatteryDataType_t bat_data[16];
+    UpdateBatteryDataType_t bat_data[32];
 }BMS_Data_t;
 #pragma pack()
 
@@ -208,6 +244,12 @@ typedef struct Power_Board_Parameter
     Parameter_Fitting_t DisChargingFitting; // 放电电流参数拟合
 }Power_Board_Parameter_t;
 
+// 上位机设置参数
+typedef struct Modbus_Register_Parameter
+{
+    uint16_t    MaintenanceDischargeThreshold;  // 维护放电截止电压
+}Modbus_Register_Parameter_t;
+
 // 设备运行参数
 
 typedef struct Device_Running_Parameter
@@ -217,6 +259,7 @@ typedef struct Device_Running_Parameter
     uint16_t    HardwareVersion;            // 硬件版本
 
     uint16_t    CurrentSampleValue;         // 电流采样值
+    uint8_t     FullCapFlag;                // 电池满电标志
 
     BMS_Status_e    BMSStatus;          // BMS 状态
     Gateway_Status_e GatewayStatus;     // 网关状态
@@ -229,6 +272,7 @@ typedef struct Device_Saving_Parameter
     uint16_t                    GatewayAddress;         // 网关Modbus地址
     uint16_t                    DeviceCatagory;         // 设备类型
     Power_Board_Parameter_t     PowerBoardSetting;      // 功率板参数设置
+    Modbus_Register_Parameter_t ModbusSetting;          // 上位机参数设置
 
     uint16_t                    ParameterCRC;           // 参数校验位
 }Device_Saving_Parameter_t;
@@ -249,18 +293,18 @@ typedef struct Device_Saving_Parameter
 #define INTERRUPT_IR_K3_EVENT                (0x0001 << 2)               // FUN
 #define INTERRUPT_IR_K4_EVENT                (0x0001 << 3)               // S1
 #define INTERRUPT_IR_K5_EVENT                (0x0001 << 4)               // S2
-#define INTERRUPT_DSG_PROTECT_EVENT          (0x0001 << 5)               // 放电硬件保护检测
-#define INTERRUPT_CHG_PROTECT_EVENT          (0x0001 << 6)               // 充电硬件保护检测
-#define INTERRUPT_AC_INPUT_EVENT             (0x0001 << 7)               // 外部电压输入检测
-#define INTERRUPT_AC_CLOSE_EVENT             (0x0001 << 8)               // 外部交流断开
+#define INTERRUPT_MC_ENABLE_EVENT            (0x0001 << 5)               // 开启维护放电
+#define INTERRUPT_MC_DISABLE_EVENT           (0x0001 << 6)               // 关闭维护放电
+#define INTERRUPT_WK2124_RECV_EVENT          (0x0001 << 7)               // WK2124收到数据
+
 
 #define INTERRUPT_ALL_EVENT                  (INTERRUPT_IR_K1_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K3_EVENT | INTERRUPT_IR_K4_EVENT | INTERRUPT_IR_K5_EVENT |\
-                                              INTERRUPT_DSG_PROTECT_EVENT | INTERRUPT_CHG_PROTECT_EVENT | INTERRUPT_AC_INPUT_EVENT | INTERRUPT_AC_CLOSE_EVENT)
+                                              INTERRUPT_MC_ENABLE_EVENT | INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_WK2124_RECV_EVENT)
 
 /* 按键中断重映射 */
-#define REMOTE_KEY_DEL_EVENT                   (0x0001 << 0)
+#define REMOTE_KEY_DEL_EVENT                    (0x0001 << 0)
 #define REMOTE_KEY_ADD_EVENT                    (0x0001 << 1)
-#define REMOTE_KEY_FUNC_EVENT                    (0x0001 << 2)
+#define REMOTE_KEY_FUNC_EVENT                   (0x0001 << 2)
 #define REMOTE_KEY_S1_EVENT                     (0x0001 << 3)
 #define REMOTE_KEY_S2_EVENT                     (0x0001 << 4)
 
@@ -319,7 +363,7 @@ Output_Slot_Data_t *get_slot_data(void);
 
 rt_err_t set_alarm_state(Power_Board_Alarm_t Alarm);
 rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm);
-
+rt_err_t manaul_reset_alarm_state(Power_Board_Alarm_t Alarm);
 
 void save_device_paramter(void);
 

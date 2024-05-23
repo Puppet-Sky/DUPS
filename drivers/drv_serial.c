@@ -40,7 +40,7 @@ uint8_t serial_rx4_int_buff[RT_SERIAL_RB_SIZE_128] = {0};
 
 #ifdef BSP_USING_UART5
 static struct rt_ringbuffer serial_rx5_ringbuff;
-uint8_t serial_rx3_int_buff[RT_SERIAL_RB_SIZE_128] = {0};
+uint8_t serial_rx5_int_buff[RT_SERIAL_RB_SIZE_128] = {0};
 #endif /* BSP_USING_UART5 */
 /**
  * @brief 设备以中断接收方式打开时，从设备读取数据

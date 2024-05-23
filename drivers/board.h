@@ -74,15 +74,29 @@ extern "C"
 #define BSP_UART3_RX_PIN       "PB11"
 #define BSP_UART3_BARDRATE      115200
 
-#define BSP_USING_UART4
+#define BSP_USING_UART4  //需要Remap
 #define BSP_UART4_TX_PIN       "PC10"
 #define BSP_UART4_RX_PIN       "PC11"
 #define BSP_UART4_BAUDRATE      115200
 
-//#define BSP_USING_UART5
+#define BSP_USING_UART5
 #define BSP_UART5_TX_PIN       "PC12"
 #define BSP_UART5_RX_PIN       "PD2"
 #define BSP_UART5_BARDRATE      115200
+
+#define BSP_USING_USB
+#define USB_D_P                 "PA11"
+#define USB_D_N                 "PA12"
+
+#define BSP_USING_SPI1
+#define BSP_SPI1_SCLK           "PB3"
+#define BSP_SPI1_MOSI           "PB4"
+#define BSP_SPI1_MISO           "PB5"
+
+#define BSP_USING_SPI2
+#define BSP_SPI2_SCLK           "PB13"
+#define BSP_SPI2_MISO           "PB14"
+#define BSP_SPI2_MOSI           "PB15"
 
 /*-------------------------- UART CONFIG END --------------------------*/
 
@@ -90,68 +104,56 @@ extern "C"
 /*-------------------------- GPIO CONFIG BEGIN --------------------------*/
 
 // I2C功能引脚定义
-#define CTRL1       "PC8"   // ADS7142 I2C 功能引脚
-#define SCL1        "PC9"
-#define SDA1        "PA8"
+#define CTRL1       "PE7"   // ADS7142 I2C 功能引脚
+#define SDA1        "PE8"
+#define SCL1        "PE9"
 
-#define CTRL2       "PD15"  // ADS7142 I2C 功能引脚
-#define SCL2        "PC6"
-#define SDA2        "PC7"
+#define CTRL2       "PB0"  // ADS7142 I2C 功能引脚
+#define SDA2        "PB1"
+#define SCL2        "PB2"
 
-#define CTRL3       "PD12"  // ADS7142 I2C 功能引脚
-#define SCL3        "PD13"
-#define SDA3        "PD14"
+#define CTRL3       "PA4"  // ADS7142 I2C 功能引脚
+#define SDA3        "PA5"
+#define SCL3        "PA6"
 
-#define CTRL4       "PD9"   // ADS7142 I2C 功能引脚
-#define SCL4        "PD10"
-#define SDA4        "PD11"
-
-#define CTRL5       "PB5"   // ADS7142 I2C 功能引脚
-#define SCL5        "PB6"
-#define SDA5        "PB7"
-
-#define CTRL6       "PB9"   // ADS7142 I2C 功能引脚
-#define SCL6        "PE0"
-#define SDA6        "PE1"
-
-#define CTRL7       "PE4"   // ADS7142 I2C 功能引脚
-#define SCL7        "PE3"
-#define SDA7        "PE2"
-
-#define CTRL8       "PC4"   // ADS7142 I2C 功能引脚
-#define SCL8        "PA7"
-#define SDA8        "PA6"
+#define CTRL4       "PA7"   // ADS7142 I2C 功能引脚
+#define SDA4        "PC4"
+#define SCL4        "PC5"
 
 
 /*----------------- 其他功能引脚定义 ---------------------*/
 // Port A
-#define CDI_AD       "PA3"   // 充放电电流检测
+#define INVERT_RC           "PA8"   // 逆变器RC控制接口
+#define WK2124_SCS          "PA15"   // WK2124片选脚
 
 // Port B
-#define DSG_C        "PB0"   // 放电控制开关
-#define CHG_C        "PB1"   // 充电控制开关
-#define WDG          "PB12"  // 看门狗复位引脚
+#define WK2124_RST          "PB6"   // WK2124芯片复位引脚
+#define WK2124_IRQ          "PB7"   // WK2124芯片中断信号
+#define FLASH_CSS           "PB12"   // 外置FLASH 片选脚
+
+
+// Port C
+#define TEMP1               "PC0"   // 腔体温度
+#define TEMP2               "PC1"   // MOS管温度
+#define TEMP3               "PC2"   // MOS管温度
+#define TEMP4               "PC3"  // MOS管温度
+#define AC_SW_IN            "PC6"   // 外部开关检测
+#define PRECHARGE_CONTROL   "PC7"
+#define BAT_CONTROL         "PC8"
+#define CHARGE_CONTROL      "PC9"
 
 // Port D
-#define IR_K1        "PD0"   // 红外按键信号
-#define IR_K2        "PD1"
-#define IR_K3        "PD2"
-#define IR_K4        "PD3"
-#define IR_K5        "PD4"
-#define RS485_C      "PD7"   // BMS 485 控制脚
+#define RS485_RTC       "PD12"   // 红外按键信号
+
 
 // Port E
-#define DSG_P_IN     "PE7"   // 放电保护检测
-#define DSG_P_R      "PE8"   // 放电保护检测复位
-#define CHG_P_IN     "PE9"   // 充电保护检测
-#define CHG_P_R      "PE10"  // 充电保护检测复位
-#define AC_IN        "PE11"  // 交流输入检测
-#define AC_SW        "PE12"  // 外部交流输入控制
-#define DE_RE        "PE15"  // 上位机485控制脚
-
-
-
-
+#define WDG             "PE4"  // 交流输入检测
+#define HOLD_ON         "PE10"  // 外部交流输入控制
+#define IR_K1           "PE11"
+#define IR_K2           "PE12"
+#define IR_K3           "PE13"
+#define IR_K4           "PE14"
+#define IR_K5           "PE15"
 
 #ifdef __cplusplus
 }

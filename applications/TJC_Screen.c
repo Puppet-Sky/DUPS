@@ -467,8 +467,8 @@ void _alarm_info_page2_update_data(void *paramter)
 {
     char SendBuff[40] = {0};
     uint8_t BatteryNum = get_data_center_info()->BMSData.bat_num;
-    uint16_t TempLine = get_data_center_info()->BMSData.temp_line_open;
-    uint16_t VolatgeLine = get_data_center_info()->BMSData.bat_line_open;
+    uint16_t TempLine = get_data_center_info()->BMSData.temp_line_open1;
+    uint16_t VolatgeLine = get_data_center_info()->BMSData.bat_line_open1;
 
     //电压开路报警  温度开路报警
     for(int i = 0; i < BatteryNum; i++)

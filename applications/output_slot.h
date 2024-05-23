@@ -15,7 +15,7 @@
 #include <rtthread.h>
 #include "global.h"
 
-#define MAX_SLOT_NUM                8
+#define MAX_SLOT_NUM                4
 
 typedef enum SlotID
 {
@@ -23,10 +23,6 @@ typedef enum SlotID
     OUTPUT_SLOT2,
     OUTPUT_SLOT3,
     OUTPUT_SLOT4,
-    OUTPUT_SLOT5,
-    OUTPUT_SLOT6,
-    OUTPUT_SLOT7,
-    OUTPUT_SLOT8,
 }SlotID_e;
 
 

@@ -326,6 +326,11 @@ static rt_err_t stm32_gpio_configure(struct stm32_uart_config *config)
            /* uasrtt4 config */
            { .pin_index = GET_PIN(C, 10), .normal_uart =  4, .remap_uart = -1 },
            { .pin_index = GET_PIN(C, 11), .normal_uart =  4, .remap_uart = -1 },
+
+           /* uasrtt5 config */
+           { .pin_index = GET_PIN(C, 12), .normal_uart =  5, .remap_uart = -1 },
+           { .pin_index = GET_PIN(D, 2),  .normal_uart =  5, .remap_uart = -1 },
+
        };
    /* get tx/rx pin index */
    tx_pin_num = stm32_get_pin(tx_port, tx_pin);
@@ -740,8 +745,6 @@ static int stm32_getc(struct rt_serial_device *serial)
     return ch;
 }
 
-
-
 static const struct rt_uart_ops stm32_uart_ops =
 {
     .configure = stm32_configure,
@@ -948,7 +951,7 @@ void USART3_IRQHandler(void)
 #endif /* BSP_USING_UART3 */
 
 #if defined(BSP_USING_UART4)
-void USART4_IRQHandler(void)
+void UART4_IRQHandler(void)
 {
     /* enter interrupt */
     rt_interrupt_enter();
@@ -959,5 +962,18 @@ void USART4_IRQHandler(void)
     rt_interrupt_leave();
 }
 #endif /* BSP_USING_UART3 */
+
+#if defined(BSP_USING_UART5)
+void UART5_IRQHandler(void)
+{
+    /* enter interrupt */
+    rt_interrupt_enter();
+
+    uart_isr(&(uart_obj[UART5_INDEX].serial));
+
+    /* leave interrupt */
+    rt_interrupt_leave();
+}
+#endif /* BSP_USING_UART5 */
 
 

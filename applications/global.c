@@ -50,34 +50,36 @@ struct GPIO_config
         IICX_SETTING(1),\
         IICX_SETTING(2),\
         IICX_SETTING(3),\
-        IICX_SETTING(4),\
-        IICX_SETTING(5),\
-        IICX_SETTING(6),\
-        IICX_SETTING(7),\
-        IICX_SETTING(8)
+        IICX_SETTING(4)
 
 const struct GPIO_config GPIOConfig[] =
 {
         IIC_SETTING,
-        { DSG_C, GPIO_MODE_OUTPUT_PP },
-        { CHG_C, GPIO_MODE_OUTPUT_PP },
-        { WDG, GPIO_MODE_OUTPUT_PP },
-        { RS485_C, GPIO_MODE_OUTPUT_PP },
-        { DSG_P_R, GPIO_MODE_OUTPUT_PP },
-        { CHG_P_R, GPIO_MODE_OUTPUT_PP },
-        { AC_SW, GPIO_MODE_OUTPUT_PP },
-        { DE_RE, GPIO_MODE_INPUT},
+        { INVERT_RC,    GPIO_MODE_OUTPUT_PP },
+        { WK2124_SCS,   GPIO_MODE_OUTPUT_PP },
 
+        { WK2124_RST,   GPIO_MODE_OUTPUT_PP },
+        { WK2124_IRQ,   GPIO_MODE_IT_FALLING },
+        { FLASH_CSS,    GPIO_MODE_OUTPUT_PP},
+
+        { TEMP1, GPIO_MODE_ANALOG },
+        { TEMP2, GPIO_MODE_ANALOG },
+        { TEMP3, GPIO_MODE_ANALOG },
+        { TEMP4, GPIO_MODE_ANALOG },
+        { AC_SW_IN,             GPIO_MODE_IT_RISING_FALLING },
+        { PRECHARGE_CONTROL,    GPIO_MODE_OUTPUT_PP },
+        { BAT_CONTROL,          GPIO_MODE_OUTPUT_PP },
+        { CHARGE_CONTROL,       GPIO_MODE_OUTPUT_PP },
+
+        { RS485_RTC, GPIO_MODE_OUTPUT_PP },
+
+        { WDG,      GPIO_MODE_OUTPUT_PP },
+        { HOLD_ON,  GPIO_MODE_OUTPUT_PP},
         { IR_K1, GPIO_MODE_IT_RISING },
         { IR_K2, GPIO_MODE_IT_RISING },
         { IR_K3, GPIO_MODE_IT_RISING },
         { IR_K4, GPIO_MODE_IT_RISING },
         { IR_K5, GPIO_MODE_IT_RISING },
-        { DSG_P_IN, GPIO_MODE_IT_FALLING },
-        { CHG_P_IN, GPIO_MODE_IT_FALLING },
-        { AC_IN, GPIO_MODE_IT_RISING_FALLING },
-
-        {CDI_AD, GPIO_MODE_AF_INPUT},
 };
 
 
@@ -90,8 +92,8 @@ void __init_data_center_info(void);
 int __data_center_init(void)
 {
     /* 这一步 GPIOC配置不成功 需要重新配置 */
-//    __init_data_center_info();
-//    __init_control_board_gpio();
+    __init_data_center_info();
+    __init_control_board_gpio();
     extern void IWDG_init(uint16_t TimeoutTick);
     IWDG_init(3);
     __init_event_paramter();
@@ -194,8 +196,7 @@ void __init_control_board_gpio(void)
     }
 
     // 初始化对应输出引脚状态
-    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4,
-            SCL5, SDA5, SCL6, SDA6, SCL7, SDA7, SCL8, SDA8 };
+    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4};
 
     for(int i = 0; i < sizeof(TempSetIIC)/sizeof(TempSetIIC[0]); i++)
     {
@@ -204,7 +205,7 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {CHG_C, DSG_C, DSG_P_R, CHG_P_R};
+    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON};
 
     for(int i = 0; i < sizeof(TempSet)/sizeof(TempSet[0]); i++)
     {
@@ -213,14 +214,12 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {CTRL1, CTRL2, CTRL3, CTRL4, CTRL5, CTRL6, CTRL7, CTRL8,
-                        RS485_C, AC_SW, DSG_P_R, CHG_P_R};
+    char *TempReset[] = {PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);
     }
 
-//    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_RESET);
 }
 
 /**
@@ -325,6 +324,18 @@ rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm)
     if(rt_tick_get() - Alarm->FirstTriggerTime > 20000)
         Alarm->TriggerTimes = 0;
 
+    Alarm->AlarmFlag = ALARM_UNSET;
+    return RT_EOK;
+}
+
+/**
+ * @brief 手动强制消警
+ * @param Alarm
+ * @return RT_EOK   消警成功
+ *         RT_ERROR 未达到消警条件
+ */
+rt_err_t manaul_reset_alarm_state(Power_Board_Alarm_t Alarm)
+{
     Alarm->AlarmFlag = ALARM_UNSET;
     return RT_EOK;
 }
@@ -453,9 +464,8 @@ void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size)
 }
 
 // 每个中断事件对应的引脚
-char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, DSG_P_IN, CHG_P_IN, AC_IN, AC_IN};
-GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET,
-                                  GPIO_PIN_RESET, GPIO_PIN_RESET, GPIO_PIN_SET, GPIO_PIN_RESET};
+char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, WK2124_IRQ};
+GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, };
 rt_tick_t TriggerTimestamp[32] = {0};
 #define INTERVAL_TRIGGER_TIME       200
 void interrupt_anti_shake(void)
@@ -506,7 +516,7 @@ void output_slot_control_detect(void)
 
 void Global_thread_entry(void *parameter)
 {
-    __init_data_center_info();
+//    __init_data_center_info();
     rt_event_t SendEvents = get_watchdog_event();
     while(1)
     {
