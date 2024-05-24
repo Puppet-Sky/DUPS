@@ -8,27 +8,333 @@
  * 2024-05-23     18197       the first version
  */
 #include "global.h"
-
+#include "communication.h"
+#include "stm32f1xx_hal.h"
 #define DBG_TAG "PowB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
 
+rt_device_t ACDevice;
+uint8_t COMM_comm_buff[AC_COMM_BUF_SIZE];  //BMS 通讯缓冲区
+
+/*
+** 通过串口接收一帧数据，整帧数据为连续的流传输，有超过1.5个字符时间
+** 的停顿时间则认为一帧数据接收完成。
+*/
+static uint16_t _rec_head_frame(const void* data_buf, uint16_t data_len)
+{
+    char* buf_pos = (char*)data_buf;
+    uint16_t rec_size = 0;
+    uint16_t pause_time = 0;
+    int16_t ret = 0;
+
+    RT_ASSERT((data_buf != RT_NULL) && (data_len != 0));
+    // 接收帧头
+    while(rec_size == 0)
+    {
+        //往其中读取一字节
+        ret = rt_device_read(ACDevice, 0, buf_pos, 1);
+
+        //接收到帧头
+        if(ret > 0 && buf_pos[0] == 0x5A)
+        {
+            rec_size++;
+            buf_pos++;
+            pause_time = 0;
+            break;
+        }
+
+        /* 在10ms内没有接收到数据认为接收完一帧数据 */
+        if (++pause_time > 2000)
+        {
+            break;
+        }
+    }
+
+    //没有接收到数据直接退出
+    if(rec_size == 0)
+        return 0;
+
+    while(rec_size < data_len)
+    {
+        ret = rt_device_read(ACDevice, 0, buf_pos, data_len - rec_size);
+
+        //认为一帧数据接收完成
+        if(ret <= 0)
+        {
+            pause_time++;
+            if(pause_time >= 2000)
+                break;
+            else
+                continue;
+        }
+
+        pause_time = 0;
+        rec_size += ret;
+        buf_pos += ret;
+    }
+
+    return rec_size;
+}
+
+uint16_t recv_data_frame(void *data_buf, uint16_t data_len)
+{
+    char* buf_pos = (char*)data_buf;
+    uint16_t rec_size = 0;
+    uint16_t pause_time = 0;
+    int16_t ret = 0;
+
+    while(rec_size < data_len)
+    {
+        ret = rt_device_read(ACDevice, 0, buf_pos, data_len - rec_size);
+
+        //认为一帧数据接收完成
+        if(ret <= 0)
+        {
+            pause_time++;
+            if(pause_time >= 2000)
+                break;
+            else
+                continue;
+        }
+
+        pause_time = 0;
+        rec_size += ret;
+        buf_pos += ret;
+    }
+
+    return rec_size;
+}
+
+// 包头检验后，接收整包数据
+COMM_Status_e __recieve_pack(uint8_t *COMM_comm_buff)
+{
+    PackHeader_t *Head = (PackHeader_t *)COMM_comm_buff;
+    uint16_t send_fcs = 0;
+    uint16_t rec_fcs = 0;
+
+    if(Head->Command != AC_COMMAND_VERSION &&  Head->Command != AC_COMMAND_POLL_DATA && Head->Command != AC_COMMAND_ISSUE_INSTRUCTION)
+    {
+        LOG_E("COMM frame check failure, recv framehead: 0x%02X, command: 0x01\n", Head->Command);
+        return COMM_HEAD_ERROR;
+    }
+
+    // 接受剩余的数据
+    recv_data_frame(COMM_comm_buff + sizeof(PackHeader_t), Head->Length);
+
+    /** 求和校验 */
+    send_fcs = *(uint16_t*)(COMM_comm_buff + sizeof(PackHeader_t) + Head->Length - 2);
+    send_fcs = BSWAP_16(send_fcs);
+    //校验时，排除了包头的两字节引导符，指令和长度字节
+    rec_fcs = crc_cumulative_sum(COMM_comm_buff, sizeof(PackHeader_t) + Head->Length - 2);
+    if (send_fcs != rec_fcs){
+        LOG_E("COMM rec crc 0x%04X is not send crc 0x%04X\n", rec_fcs, send_fcs);
+        return COMM_CRC_ERROR;
+    }
+
+    LOG_D("encoding over");
+    return COMM_NORMAL;
+}
+
+
+/*
+** 通过串口发送一帧数据，每帧数据发送时间间隔至少为7个字符时间
+*/
+rt_bool_t _acb_send_one_frame_data(const void* data_buf, uint16_t data_len)
+{
+    char* buf_pos = (char*)data_buf;
+    uint16_t left_size = data_len;
+
+    RT_ASSERT((data_buf != RT_NULL) && (data_len != 0));
+
+    while (left_size > 0)
+    {
+        int16_t ret = rt_device_write(ACDevice, 0, buf_pos, left_size);
+        if (ret < 0)
+        {
+            break;
+        }
+        buf_pos += ret;
+        left_size -= ret;
+    }
+    rt_thread_delay(2);
+    return (!left_size) ? RT_TRUE : RT_FALSE;
+}
+
+/**
+ * 解析版本号包
+ */
+void analyse_version_pack(void)
+{
+    // 接收剩余的数据
+    COMM_Status_e Result;
+    Result = __recieve_pack(COMM_comm_buff);
+
+    if(Result == COMM_NORMAL)
+    {
+        VersionPack_t *Pack = (VersionPack_t *)COMM_comm_buff;
+        Device_Running_Parameter_t *ACData = &get_data_center_info()->RunningParameter;
+
+        ACData->ACBoardSoftware = Pack->SoftwareVersion;
+    }
+}
+
+/**
+ * 解析周期数据上传包
+ */
+void analyse_poll_data_pack(void)
+{
+    // 接收剩余的数据
+    COMM_Status_e Result;
+    Result = __recieve_pack(COMM_comm_buff);
+
+    if(Result == COMM_NORMAL)
+    {
+        PollData_t *Pack = (PollData_t *)COMM_comm_buff;
+        AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+
+        ACData->ACSWState = (Pack->ACSWControlFlag == RESET) ? RESET : SET;
+
+        // 当外部交流状态发生变化时 发送对应的事件
+        if(ACData->ACState != (Pack->ACState == RESET))
+        {
+            rt_event_t SendEvent = get_device_status_event();
+            if(Pack->ACState == RESET)
+                rt_event_send(SendEvent, DEVICE_STATUS_AC_DISCONN_EVENT);
+            else
+                rt_event_send(SendEvent, DEVICE_STATUS_AC_CONN_EVENT);
+        }
+
+        ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
+        ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
+
+        for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
+        {
+            ACData->OutputChannel[i] = Pack->ChannelData[i];
+        }
+
+    }
+}
+
+/**
+ * 解析控制指令包
+ */
+void analyse_control_pack(void)
+{
+    // 接收剩余的数据
+    COMM_Status_e Result;
+    Result = __recieve_pack(COMM_comm_buff);
+
+    if(Result == COMM_NORMAL)
+    {
+        ControlPack_t *Pack = (ControlPack_t *)COMM_comm_buff;
+        AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+
+        // 确保动作执行并正确回复
+        if(ACData->OutputControlFlag != Pack->ACControlFlag)
+        {
+            return;
+        }
+
+    }
+}
+
+void acb_analyse(rt_uint32_t Recieves)
+{
+    // 收到BMS数据（周期上传数据、控制指令ACK）
+    uint16_t RecvLen = 0;
+    rt_memset(COMM_comm_buff, 0, sizeof(COMM_comm_buff));
+    RecvLen = _rec_head_frame(COMM_comm_buff, sizeof(PackHeader_t));
+
+    mem_printfx("\n\n=====>BMS RECEIVE: ", COMM_comm_buff, RecvLen);
+
+    PackHeader_t *Head = (PackHeader_t *)COMM_comm_buff;
+
+    switch(Head->Command)
+    {
+        case AC_COMMAND_VERSION:
+            analyse_version_pack();
+            break;
+        case AC_COMMAND_POLL_DATA:
+            analyse_poll_data_pack();
+            break;
+        case AC_COMMAND_ISSUE_INSTRUCTION:
+            analyse_control_pack();
+            break;
+        default:
+            break;
+    }
+}
+
+/*******************************************************************************************************************/
+static rt_err_t acb_rx_ind(rt_device_t dev, rt_size_t size)
+{
+    /* release semaphore to let bootsh thread rx data */
+    rt_event_t SendEvent = get_synch_data_event();
+
+    rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
+    return RT_EOK;
+}
+
+
+void ac_board_set_device(const char* device_name)
+{
+    rt_device_t dev = RT_NULL;
+
+    RT_ASSERT(device_name != RT_NULL);
+    dev = rt_device_find(device_name);
+
+    if (dev != RT_NULL && rt_device_open(dev, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_INT_RX) == RT_EOK)
+    {
+        ACDevice = dev;
+        /* 设置接收回调函数 */
+        rt_device_set_rx_indicate(dev, acb_rx_ind);
+    }
+    else
+    {
+        if (ACDevice != RT_NULL){
+            /* close old finsh device */
+            rt_device_close(ACDevice);
+        }
+        LOG_E("gas can not find device: %s\n", device_name);
+    }
+}
+
+
 void ac_thread_entery(void *parameter)
 {
+    LOG_D("AC board thread running");
+    // 设置设备
+    ac_board_set_device(ACB_DEVICE_NAME);
 
+    while(1)
+    {
+        rt_event_t RecEvent = get_synch_data_event();
+        rt_uint32_t RecEvents = 0;
+
+        if(rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &RecEvents) == RT_EOK)
+        {
+            if(RecEvents & SYNCH_ACB_RECV_EVENT)
+            {
+                // 处理接收数据
+                acb_analyse(RecEvents);
+                rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+            }
+        }
+    }
 }
-uint8_t ACThreadStack[AB_THREAD_STACK_SIZE] = { 0 };
-static struct rt_thread ac_thread;
+uint8_t ACBThreadStack[ACB_THREAD_STACK_SIZE] = { 0 };
+static struct rt_thread acb_thread;
 static int ac_thread_init(void)
 {
     rt_err_t result = 0;
-    result = rt_thread_init(&ac_thread, "ACBoard", ac_thread_entery, RT_NULL, ACThreadStack,
-            AB_THREAD_STACK_SIZE, AB_THREAD_PRIORITY, AB_THREAD_TICK);
+    result = rt_thread_init(&acb_thread, "ACBoard", ac_thread_entery, RT_NULL, ACBThreadStack,
+            ACB_THREAD_STACK_SIZE, ACB_THREAD_PRIORITY, ACB_THREAD_TICK);
 
     if (RT_EOK == result)
     {
-        LOG_D("thread[%s] init ok\n", ac_thread.name);
-        rt_thread_startup(&ac_thread);
+        LOG_D("thread[%s] init ok\n", acb_thread.name);
+        rt_thread_startup(&acb_thread);
     }
     else
     {

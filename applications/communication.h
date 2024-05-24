@@ -17,6 +17,14 @@ typedef enum{
     AC_COMMAND_ISSUE_INSTRUCTION,                //BMS控制指令
 }BMS_COMMUNICATION_CMD;                   //BMS 通讯命令
 
+typedef enum
+{
+    COMM_NORMAL,
+    COMM_DISCONNECT,
+    COMM_HEAD_ERROR,
+    COMM_CRC_ERROR
+}COMM_Status_e;
+
 
 #pragma pack(1)
 #define COMM_FRAME_HEAD         0xA55A           //引导符，小端在前

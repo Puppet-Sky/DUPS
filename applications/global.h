@@ -13,9 +13,9 @@
 #include <stdint.h>
 
 /********************************************************************************************************/
-#define BSWAP_16(x) (m_uint16_t)((((m_uint16_t)(x) & 0xff00) >> 8) | (((m_uint16_t)(x) & 0x00ff) << 8))
-#define BSWAP_32(x) (m_uint32_t)((((m_uint32_t)(x) & 0xff000000) >> 24) | (((m_uint32_t)(x) & 0x00ff0000) >> 8) | \
-                               (((m_uint32_t)(x) & 0x0000ff00) << 8) | (((m_uint32_t)(x) & 0x000000ff) << 24))
+#define BSWAP_16(x) (uint16_t)((((uint16_t)(x) & 0xff00) >> 8) | (((uint16_t)(x) & 0x00ff) << 8))
+#define BSWAP_32(x) (uint32_t)((((uint32_t)(x) & 0xff000000) >> 24) | (((uint32_t)(x) & 0x00ff0000) >> 8) | \
+                               (((uint32_t)(x) & 0x0000ff00) << 8) | (((uint32_t)(x) & 0x000000ff) << 24))
 
 /* ***************************************** 宏定义参数设置 开始*************************************** */
 #define     MAX_OUTPUT_CHANNEL          8           // 本安输出最大路数， 暂定为8
@@ -67,12 +67,13 @@
 #define MODBUS_DEVICE_NAME         "uart4"
 
 /*-------------- AC Board 线程设置 --------------*/
-#define AB_THREAD_STACK_SIZE  768
-#define AB_THREAD_PRIORITY    10
-#define AB_THREAD_TICK        20
+#define ACB_THREAD_STACK_SIZE  768
+#define ACB_THREAD_PRIORITY    10
+#define ACB_THREAD_TICK        20
 
-#define AB_DEVICE_NAME        "uart4"
+#define ACB_DEVICE_NAME        "uart4"
 #define AB_CHANNEL_NUMS       8         // 对外输出路数
+#define AC_COMM_BUF_SIZE        128
 
 typedef enum
 {
@@ -276,6 +277,7 @@ typedef struct Device_Running_Parameter
 {
     uint16_t    BoardSoftwareVersion;       // 控制板软件版本
     uint16_t    BMSSoftware;                // BMS软件版本
+    uint16_t    ACBoardSoftware;            // AC控制板软件版本
     uint16_t    HardwareVersion;            // 硬件版本
 
     uint16_t    CurrentSampleValue;         // 电流采样值
@@ -337,12 +339,16 @@ typedef struct Device_Saving_Parameter
 #define SYNCH_BMS_EVENT                     (0x0001 << 1)               // BMS程序数据更新
 #define SYNCH_SLOT_EVENT                    (0x0001 << 2)               // 本安输出槽数据同步完成
 #define SYNCH_SLOT_CONTROL_EVENT            (0x0001 << 3)               // 本安输出控制脚
+#define SYNCH_ACB_RECV_EVENT                (0x0001 << 4)               // 接收到AC板数据
 
 /* 设备状态事件 */
 #define DEVICE_STATUS_NORMAL_EVENT          (0x0001 << 0)               // 设备正常状态
 #define DEVICE_STATUS_CHARGING_EVENT        (0x0001 << 1)               // 设备充电状态
 #define DEVICE_STATUS_DISCHARGING_EVENT     (0x0001 << 2)               // 设备放电状态
 #define DEVICE_STATUS_MAINTAIN_EVENT        (0x0001 << 3)               // 设备维护放电状态
+#define DEVICE_STATUS_AC_DISCONN_EVENT      (0x0001 << 4)               // 外部交流断开
+#define DEVICE_STATUS_AC_CONN_EVENT         (0x0001 << 5)               // 外部交流接入
+
 
 /* BMS状态事件 */
 #define BMS_STATUS_NORMAL_EVENT             (0x0001 << 0)               // BMS 正常状态事件

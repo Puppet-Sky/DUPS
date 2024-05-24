@@ -79,7 +79,7 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
 
-void BMSAnalyse(void *data)
+void upper_analyse(void *data)
 {
 
     // 向数据中心更新BMS数据
@@ -379,7 +379,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
 
     LOG_D("encoding over \n\n\r");
     /* 解码封包发送 */
-    BMSAnalyse(BMS_comm_buff);
+    upper_analyse(BMS_comm_buff);
     return BMS_NORMAL;
 }
 

@@ -225,10 +225,12 @@ void _update_register_from_PB(void)
 //    ModBusData.LoadPower = Temp->LoadPower;
 //    ModBusData.MaintenanceDischarge = Temp->MaintainDischargeFlag;
 //    ModBusData.ExternalOutput = Temp->ACOutputFlag;
+    UNUSED(Temp);
 }
 
 void modbus_thread_entry(void *parameter)
 {
+    LOG_D("Modbus thread running...");
     __modbus_init(MODBUS_DEVICE_NAME);
     modbus_register_init(get_data_center_info()->DeviceParameter.GatewayAddress,
                          get_data_center_info()->DeviceParameter.ModbusSetting.MaintenanceDischargeThreshold);
