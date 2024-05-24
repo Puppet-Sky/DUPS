@@ -66,8 +66,13 @@ rt_err_t __slot_read_single(SlotID_e Slotx)
         case SLOT_STATUS_INIT:                  //
             if(rt_tick_get() - OutputSlot.Slot[Slotx].RebootTimestamp > 1000)
             {
-                ads7142_init(OutputSlot.Slot[Slotx].IIC);                               // 初始化 ADS
-                OutputSlot.Slot[Slotx].SlotStatus = SLOT_STATUS_NORMAL;
+                uint8_t State;
+                State = ads7142_init(OutputSlot.Slot[Slotx].IIC);                               // 初始化 ADS
+
+                if(State == ERROR)
+                    OutputSlot.Slot[Slotx].SlotStatus = SLOT_STATUS_ERROR;
+                else
+                    OutputSlot.Slot[Slotx].SlotStatus = SLOT_STATUS_NORMAL;
             }
             return RT_EBUSY;
             break;

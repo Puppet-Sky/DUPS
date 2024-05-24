@@ -27,6 +27,7 @@ rt_event_t get_watchdog_event(void){return &DataCenter.DeviceEvent.WatchDogEvent
 rt_event_t get_synch_data_event(void){return &DataCenter.DeviceEvent.SynchDataEvent;}
 rt_event_t get_device_status_event(void){return &DataCenter.DeviceEvent.DeviceStatusEvent;}
 rt_event_t get_bms_status_event(void){return &DataCenter.DeviceEvent.BMSStatusEvent;}
+rt_event_t get_modbus_control_event(void){return &DataCenter.DeviceEvent.ModbusControlEvent;}
 Power_Board_Parameter_t *get_power_baord_setting(void){return &DataCenter.DeviceParameter.PowerBoardSetting;}
 Data_Center_t *get_data_center_info(void){return &DataCenter;}
 
@@ -157,6 +158,14 @@ int __init_event_paramter(void)
         return -5;
     }
 
+    /* 看门狗喂狗事件 */
+    result = rt_event_init(&DataCenter.DeviceEvent.ModbusControlEvent, "ModbusE", RT_IPC_FLAG_FIFO);
+    if (result != RT_EOK)
+    {
+        LOG_E("init Modbus event failed.\n");
+        return -5;
+    }
+
     return 0;
 }
 
@@ -269,7 +278,7 @@ void __init_data_center_info(void)
 
 }
 
-void save_device_paramter(void)
+void save_device_parameter(void)
 {
     DataCenter.DeviceParameter.ParameterCRC = crc_cumulative_sum(&DataCenter.DeviceParameter,
                                                                            (uint16_t)((uint8_t *)&DataCenter.DeviceParameter.ParameterCRC - (uint8_t *)&DataCenter.DeviceParameter.DeviceNumber));

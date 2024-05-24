@@ -106,11 +106,17 @@ int ads7142_init(i2c_struct_t port)
     res |= ads7142_register_single_read(port, ADS7142_REG_CHANNEL_INPUT_CFG, &data,1);
     LOG_D("set 0x24 = %02x\r\n", data);
 
+    if(data != ADS7142_VAL_CHANNEL_INPUT_CFG_2_CHANNEL_SINGLE_ENDED)
+        return ERROR;
+
     //Select the operation mode of the device 写0x1C
     res |= ads7142_register_single_write(port, ADS7142_REG_OPMODE_SEL, ADS7142_VAL_OPMODE_SEL_HIGH_PRECISION_MODE);
     //Confirm the operation mode selection 读0x1C
     res |= ads7142_register_single_read(port, ADS7142_REG_OPMODE_SEL, &data,1);
     LOG_D("set 0x1C = %02x\r\n", data);
+
+    if(data != ADS7142_VAL_OPMODE_SEL_HIGH_PRECISION_MODE)
+        return ERROR;
 
     //ads7142_register_read(ADS7142_REG_OPMODE_I2CMODE_STATUS, &tmp, 1);
 
@@ -120,11 +126,17 @@ int ads7142_init(i2c_struct_t port)
     res |= ads7142_register_single_read(port,ADS7142_REG_AUTO_SEQ_CHEN, &data,1);
     LOG_D("set 0x20 = %02x\r\n", data);
 
+    if(data != ADS7142_VAL_AUTO_SEQ_CHENAUTO_SEQ_CH0_CH1)
+        return ERROR;
+
     //Select the Low Power Oscillator or high speed oscillator
     res |= ads7142_register_single_write(port, ADS7142_REG_OSC_SEL, ADS7142_VAL_OSC_SEL_HSZ_HSO);
     //Confirm the oscillator selection
     res |= ads7142_register_single_read(port, ADS7142_REG_OSC_SEL, &data,1);
     LOG_D("set 0x18 = %02x\r\n", data);
+
+    if(data != ADS7142_VAL_OSC_SEL_HSZ_HSO)
+        return ERROR;
 
     //Set the minimum nCLK value for one conversion to maximize sampling speed
     res |= ads7142_register_single_write(port, ADS7142_REG_nCLK_SEL, 21);
@@ -133,11 +145,15 @@ int ads7142_init(i2c_struct_t port)
     res |= ads7142_register_single_read(port, ADS7142_REG_nCLK_SEL, &data,1);
     LOG_D("set 0x19 = %02x\r\n", data);
 
+    if(data != 21)
+        return ERROR;
+
     //Enable the accumulator 0x30
     res |= ads7142_register_single_write(port, ADS7142_REG_ACC_EN, ADS7142_VAL_ACC_EN);
 
     //Set SEQ_START Bit to start the sampling sequence 0x1E
     res |= ads7142_register_single_write(port, ADS7142_REG_START_SEQUENCE, ADS7142_VAL_START_SEQUENCE);
+
     return res;
 }
 
@@ -171,6 +187,9 @@ uint8_t ads7142_sample(i2c_struct_t port, uint16_t *Voltage, uint16_t *Current)
     ch1_convert = (uint16_t)(accch1MSB << 8) | accch1LSB;
     LOG_D("ads_ch0_convert = %d  ads_ch1_convert = %d",ch0_convert,ch1_convert);
     LOG_D("ACC COUNT = %d", ACC_Count);
+
+    if(ACC_Count == 0)
+        return ERROR;
 
     ch0_convert = Voltage_calculate(ch0_convert, ACC_Count);
     ch1_convert = Current_calculate(ch1_convert, ACC_Count);

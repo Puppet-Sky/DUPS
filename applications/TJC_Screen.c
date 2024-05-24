@@ -638,7 +638,7 @@ rt_err_t __current_zero_button_function(void)
     // 更新数值
     Setting->ChargingFitting.ZeroDrift = CalibrationTempBuff[0];
     Setting->DisChargingFitting.ZeroDrift = CalibrationTempBuff[CALIBRATION_TEMP_NUMS - 1];
-    save_device_paramter();
+    save_device_parameter();
 
     LOG_D("ChargingFitting ZeroDrift: %d", Setting->ChargingFitting.ZeroDrift);
     LOG_D("DisChargingFitting ZeroDrift %d", Setting->DisChargingFitting.ZeroDrift);

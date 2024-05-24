@@ -12,6 +12,11 @@
 #include <rtthread.h>
 #include <stdint.h>
 
+/********************************************************************************************************/
+#define BSWAP_16(x) (m_uint16_t)((((m_uint16_t)(x) & 0xff00) >> 8) | (((m_uint16_t)(x) & 0x00ff) << 8))
+#define BSWAP_32(x) (m_uint32_t)((((m_uint32_t)(x) & 0xff000000) >> 24) | (((m_uint32_t)(x) & 0x00ff0000) >> 8) | \
+                               (((m_uint32_t)(x) & 0x0000ff00) << 8) | (((m_uint32_t)(x) & 0x000000ff) << 24))
+
 /* ***************************************** 宏定义参数设置 开始*************************************** */
 #define     MAX_OUTPUT_CHANNEL          8           // 本安输出最大路数， 暂定为8
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
@@ -26,7 +31,7 @@
 #define Global_THREAD_TICK        5
 
 /*-------------- LCD线程设置 --------------*/
-#define LCD_THREAD_STACK_SIZE  640
+#define LCD_THREAD_STACK_SIZE  768
 #define LCD_THREAD_PRIORITY    10
 #define LCD_THREAD_TICK        20
 
@@ -51,14 +56,15 @@
 
 #define ADC_SAMPLE_COUNT      90
 
-/*-------------- UPPER 线程设置 --------------*/
-#define UPPER_THREAD_STACK_SIZE  768
-#define UPPER_THREAD_PRIORITY    10
-#define UPPER_THREAD_TICK        20
+/*---------------MODBUS线程-----------------*/
+#define MODBUS_THREAD_STACK_SIZE  512
+#define MODBUS_THREAD_PRIORITY    10
+#define MODBUS_THREAD_TICK        20
 
-#define UPPER_DEVICE_NAME        "uart3"
+#define MODBUS_PROCESS_BUFF_SIZE    128
+#define MODBUS_TX_BUFF_SZIE         300
 
-#define UPPER_TIMEOUT_TICK      (5000)           //通讯超时时间间隔，单位ms
+#define MODBUS_DEVICE_NAME         "uart4"
 
 /*-------------- AC Board 线程设置 --------------*/
 #define AB_THREAD_STACK_SIZE  768
@@ -66,6 +72,7 @@
 #define AB_THREAD_TICK        20
 
 #define AB_DEVICE_NAME        "uart4"
+#define AB_CHANNEL_NUMS       8         // 对外输出路数
 
 typedef enum
 {
@@ -172,6 +179,19 @@ typedef struct
     uint32_t Frequncy;          // 交流电频率， 0.01Hz
 }ACOutputData_t;
 
+
+typedef struct
+{
+    uint8_t         ACSWState       : 1;                // 交直流切换开关状态       SET: 开关使能；RESET：开关禁止
+    uint8_t         ACEnableControl : 1;                // 交流输入使能                   ENABLE：使能交流输入；DISABLE：禁止交流输入
+    uint8_t         ACState         : 1;                // 交流输入状态                   SET: 直流供电；RESET：交流供电
+
+    uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
+    uint8_t         OutputMaxChannelNums;               // 当前AC板外接交流路数
+
+
+    ACOutputData_t  OutputChannel[AB_CHANNEL_NUMS];     // 8路对外输出
+}AC_Board_Data_t;
 #pragma pack()
 
 typedef enum
@@ -269,6 +289,7 @@ typedef struct Device_Running_Parameter
 typedef struct Device_Saving_Parameter
 {
     uint32_t                    DeviceNumber;           // 设备编号
+    uint32_t                    GatewayBaudrate;        // 网关通讯波特率
     uint16_t                    GatewayAddress;         // 网关Modbus地址
     uint16_t                    DeviceCatagory;         // 设备类型
     Power_Board_Parameter_t     PowerBoardSetting;      // 功率板参数设置
@@ -327,6 +348,29 @@ typedef struct Device_Saving_Parameter
 #define BMS_STATUS_NORMAL_EVENT             (0x0001 << 0)               // BMS 正常状态事件
 #define BMS_STATUS_ABNORMAL_EVENT           (0x0001 << 1)               // BMS 异常状态事件
 
+/* MODBUS控制事件 */
+#define MODBUS_CONTROL_UPDATE_EVENT                 (0x0001 << 0)               // MODBUS 控制数据更新
+#define MODBUS_CONTROL_MC_ENABLE_EVENT              (0x0001 << 1)               // MODBUS 开启维护放电
+#define MODBUS_CONTROL_MC_DISABLE_EVENT             (0x0001 << 2)               // MODBUS 关闭维护放电
+#define MODBUS_CONTROL_OUTPUT_ENABLE_EVENT          (0x0001 << 3)               // MODBUS 开启对外输出
+#define MODBUS_CONTROL_OUTPUT_DISABLE_EVENT         (0x0001 << 4)               // MODBUS 关闭对外输出
+#define MODBUS_CONTROL_MAIN_OTA_EVENT               (0x0001 << 5)               // 控制板远程升级
+#define MODBUS_CONTROL_BMS_OTA_EVENT                (0x0001 << 6)               // BMS板进行远程升级
+#define MODBUS_CONTROL_ADDRESS_EVENT                (0x0001 << 7)               // MODBUS 修改本地地址
+#define MODBUS_CONTROL_DISCHARGING_THRESHOLD_EVENT  (0x0001 << 8)               // MODBUS 修改放电截止电压
+#define MODBUS_CONTROL_BATTERY_CHARGE_ENABLE        (0x0001 << 9)               // MODBUS 使能电池充电
+#define MODBUS_CONTROL_BATTERY_CHARGE_DISABLE       (0x0001 << 10)              // MODBUS 禁止电池充电
+#define MODBUS_CONTROL_BATTERY_DISCHARGE_ENABLE     (0x0001 << 11)               // MODBUS 使能电池充电
+#define MODBUS_CONTROL_BATTERY_DISCHARGE_DISABLE    (0x0001 << 12)              // MODBUS 禁止电池充电
+#define MODBUS_CONTROL_AC_OUTPUT_CONTROL            (0x0001 << 13)               // MODBUS 修改放电截止电压
+
+
+
+#define MODBUS_UPPER_POLL_DATA_EVENT                (0x0001 << 28)               // Modbus 收到上位机指令
+#define MODBUS_REGISTER_BMS_UPDATE                  (0x0001 << 29)              // 更新 modbus寄存器中的值 BMS
+#define MODBUS_REGISTER_PBI_UPDATE                  (0x0001 << 30)              // 更新 modbus寄存器中的值 PBI
+#define MODBUS_REGISTER_ACB_UPDATE                  (0x0001 << 31)              // 更新 modbus寄存器中的值 AC板
+
 typedef struct Device_Event_Parameter
 {
     struct rt_event WatchDogEvent;                      // 看门狗事件
@@ -335,6 +379,7 @@ typedef struct Device_Event_Parameter
     struct rt_event SynchDataEvent;                     // 数据同步事件
     struct rt_event DeviceStatusEvent;                  // 设备状态事件
     struct rt_event BMSStatusEvent;                     // BMS状态事件
+    struct rt_event ModbusControlEvent;                 // Modbus控制事件
 }Device_Event_Parameter_t;
 
 //整个工程的数据中心，全部的需要交互的数据都从这里面获取
@@ -345,6 +390,7 @@ typedef struct Data_Center
     Power_Board_Data_t          PowerBoardData;         // 功率板采集数据
     Output_Slot_Data_t          OutputSlotData;         // 8路本安输出槽输出电压电流
     BMS_Data_t                  BMSData;                // BMS 数据
+    AC_Board_Data_t             ACData;                 // 交流板数据
     Device_Event_Parameter_t    DeviceEvent;            // 设备事件变量
 }Data_Center_t;
 
@@ -356,6 +402,7 @@ rt_event_t get_watchdog_event(void);
 rt_event_t get_synch_data_event(void);
 rt_event_t get_device_status_event(void);
 rt_event_t get_bms_status_event(void);
+rt_event_t get_modbus_control_event(void);
 Power_Board_Parameter_t *get_power_baord_setting(void);
 Data_Center_t *get_data_center_info(void);
 Output_Slot_Data_t *get_slot_data(void);
@@ -365,7 +412,7 @@ rt_err_t set_alarm_state(Power_Board_Alarm_t Alarm);
 rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm);
 rt_err_t manaul_reset_alarm_state(Power_Board_Alarm_t Alarm);
 
-void save_device_paramter(void);
+void save_device_parameter(void);
 
 /************************************数据处理算法调用***************************************************/
 void gaussian_filter(uint16_t  *data, uint16_t data_len);

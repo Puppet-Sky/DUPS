@@ -13,6 +13,7 @@
 
 #include <stm32f1xx.h>
 #include <drv_common.h>
+#include "drv_pin.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -154,6 +155,11 @@ extern "C"
 #define IR_K3           "PE13"
 #define IR_K4           "PE14"
 #define IR_K5           "PE15"
+
+/************************************************************************************/
+#define ENABLE_DE_RE()              gpio_write_output(RS485_RTC, SET)
+#define DISABLE_DE_RE()             gpio_write_output(RS485_RTC, RESET)
+
 
 #ifdef __cplusplus
 }
