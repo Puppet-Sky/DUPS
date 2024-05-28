@@ -55,6 +55,7 @@
 #define PB_THREAD_TICK        20
 
 #define ADC_SAMPLE_COUNT      90
+#define ADC1_CHANNEL_CNT      4
 
 /*---------------MODBUS线程-----------------*/
 #define MODBUS_THREAD_STACK_SIZE  512
@@ -157,9 +158,15 @@ typedef enum Device_Status
 //功率板向数据中心同步数据
 typedef struct Power_Board_Data
 {
-    unsigned char OverChargeFlag : 1;       // 充电过流标志
-    unsigned char OverDisachargeFlag : 1;   // 放电过流标志
+
+    uint8_t MaintainDischargeFlag : 1;// 维护放电标志
+
     Power_Board_e DeviceStatus;       // 设备状态
+    uint16_t    CavityTemp;             // 腔体温度
+    uint16_t    ChargeMOSTemp;          // 充电mos温度
+    uint16_t    DischargeMOS1Temp;      // 放电MOS1温度
+    uint16_t    DischargeMOS2Temp;      // 放电MOS2温度
+
     uint16_t    ChargingCurrent;        // 充电电流
     uint16_t    DischargingCurrent;     // 放电电流
     uint32_t    ControlFlag;            // 报警状态控制位
@@ -190,7 +197,6 @@ typedef struct
     uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
     uint8_t         OutputMaxChannelNums;               // 当前AC板外接交流路数
 
-
     ACOutputData_t  OutputChannel[AB_CHANNEL_NUMS];     // 8路对外输出
 }AC_Board_Data_t;
 #pragma pack()
@@ -213,8 +219,8 @@ typedef struct
 // 输出槽采集的数据
 typedef struct Output_Slot_Data
 {
+    uint16_t    OutputChannelNums;      // 输出路数
     uint16_t    OutputControlFlag;      // 8路本安输出控制标志, 前8位有效
-    uint16_t    OutputData[8][2];       // 8路本安输出电流电压
     SingleSlotData_t SingleData[MAX_OUTPUT_CHANNEL];    // 8路本安输出槽数据
 }Output_Slot_Data_t;
 
@@ -341,6 +347,8 @@ typedef struct Device_Saving_Parameter
 #define SYNCH_SLOT_CONTROL_EVENT            (0x0001 << 3)               // 本安输出控制脚
 #define SYNCH_ACB_RECV_EVENT                (0x0001 << 4)               // 接收到AC板数据
 
+#define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_SLOT_CONTROL_EVENT | SYNCH_ACB_RECV_EVENT)
+
 /* 设备状态事件 */
 #define DEVICE_STATUS_NORMAL_EVENT          (0x0001 << 0)               // 设备正常状态
 #define DEVICE_STATUS_CHARGING_EVENT        (0x0001 << 1)               // 设备充电状态
@@ -369,13 +377,18 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_CONTROL_BATTERY_DISCHARGE_ENABLE     (0x0001 << 11)               // MODBUS 使能电池充电
 #define MODBUS_CONTROL_BATTERY_DISCHARGE_DISABLE    (0x0001 << 12)              // MODBUS 禁止电池充电
 #define MODBUS_CONTROL_AC_OUTPUT_CONTROL            (0x0001 << 13)               // MODBUS 修改放电截止电压
+#define MODBUS_CONTROL_SLOT_CONTROL_EVENT           (0x0001 << 14)              // modbus 修改控制安全栅输出
 
 
-
-#define MODBUS_UPPER_POLL_DATA_EVENT                (0x0001 << 28)               // Modbus 收到上位机指令
+#define MODBUS_REGISTER_SLOT_UPDATE                 (0x0001 << 27)              // 更新 modbus寄存器中的值 AC板
+#define MODBUS_UPPER_POLL_DATA_EVENT                (0x0001 << 28)              // Modbus 收到上位机指令
 #define MODBUS_REGISTER_BMS_UPDATE                  (0x0001 << 29)              // 更新 modbus寄存器中的值 BMS
 #define MODBUS_REGISTER_PBI_UPDATE                  (0x0001 << 30)              // 更新 modbus寄存器中的值 PBI
 #define MODBUS_REGISTER_ACB_UPDATE                  (0x0001 << 31)              // 更新 modbus寄存器中的值 AC板
+
+#define MODBUS_REIGSTER_UPDATE_EVENT                (MODBUS_REGISTER_SLOT_UPDATE | MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE |\
+                                                     MODBUS_REGISTER_ACB_UPDATE)
+
 
 typedef struct Device_Event_Parameter
 {
@@ -402,6 +415,21 @@ typedef struct Data_Center
 
 
 
+/************************************通用算法处理数据结构******************************************************/
+#define TEMP_NUM            10
+#define EXCLUDE_RANGE       0
+/* 用于处理周期采样数据中突变数据，保证数据的平滑性 */
+typedef struct
+{
+    uint16_t DataBuff[TEMP_NUM];         // 测量数据
+    uint16_t DataNum;                    // 有多少数据
+    uint16_t Buffptr;                    // 数据存放指针
+    uint16_t LastValidValue;             // 上一次有效的输出
+    uint16_t ErrorCounts;                // 连续错误次数
+}SampleBuff;
+
+
+
 rt_event_t get_interrupt_event(void);
 rt_event_t get_interrupt_anti_shake_event(void);
 rt_event_t get_watchdog_event(void);
@@ -425,4 +453,6 @@ void gaussian_filter(uint16_t  *data, uint16_t data_len);
 void bubble_sortArray(uint16_t *arr, int size);
 uint16_t crc_cumulative_sum(const void *Data, uint16_t size);
 void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size);
+uint16_t arry_abnormal_value(uint16_t value, SampleBuff* Buff);
+void _init_sample_buff(SampleBuff *Buff);
 #endif /* APPLICATIONS_GLOBAL_H_ */

@@ -31,7 +31,7 @@ int main(void)
 
     rt_thread_delay(10);
     __init_control_board_gpio();
-//    IWDG_init(3);
+    IWDG_init(3);
 
     while (1)
     {

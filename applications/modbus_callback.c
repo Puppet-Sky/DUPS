@@ -110,8 +110,21 @@ int modbus_battery_ac_outout_control_callback(m_uint16_t RegisterData)
     return 0;
 }
 
+int modbus_slot_control_callback(m_uint16_t RegisterData)
+{
+    rt_event_t ReEvent  = get_modbus_control_event();
+    // 控制标志相同时不执行操作
+    if((m_uint8_t)RegisterData == get_data_center_info()->OutputSlotData.OutputControlFlag)
+        return 0;
+
+    get_data_center_info()->OutputSlotData.OutputControlFlag = RegisterData;
+    rt_event_send(ReEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    return 0;
+}
+
 /******************************************************************************/
-ModbusCallback CallbackAccess[9] = {
+ModbusCallback CallbackAccess[10] = {
         {1,     modbus_address_callback},                       // 修改地址
         {27,    modbus_main_OTA_callback},                      // 控制板远程升级
         {28,    modbus_bms_ota_callback},                       // BMS板远程升级
@@ -121,6 +134,7 @@ ModbusCallback CallbackAccess[9] = {
         {35,    modbus_battery_charge_control_callback},        // 设置充电控制功能
         {36,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
         {38,    modbus_output_control_callback},                // 设置交流对外输出控制功能
+        {80,    modbus_slot_control_callback},                  // 设置安全栅输出控制功能
 };
 
 

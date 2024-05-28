@@ -18,29 +18,31 @@
 #include "drv_pin.h"
 #include "power_board.h"
 #include "output_slot.h"
+#include <math.h>
 
 #pragma pack(1)
 typedef struct Power_Baord_Info
 {
-    unsigned int ACInputStatus : 1;              // 交流输入状态
-    unsigned int ACInputEnable : 1;              //交流输入控制状态
+    unsigned int ACInputStatus :1;              // 交流输入状态
+    unsigned int ACInputEnable :1;              //交流输入控制状态
 
-    unsigned int ChargeEnable   : 1;             // 充电开关使能
-    unsigned int DischargEnable : 1;             // 安全栅输入使能
+    unsigned int ChargeEnable :1;               // 充电开关使能
+    unsigned int DischargEnable :1;             // 放电开关使能
 
-    unsigned int ChargeProetctStatus : 1;        // 充电硬件保护开关状态
-    unsigned int ChargeProtectReset  : 1;        // 充电硬件保护复位
+    unsigned int HisChargeEnable :1;            // 历史充电开关使能，当两个状态不一致才执行动作
+    unsigned int HisDischargEnable :1;          // 历史放电开关使能，当两个状态不一致才执行动作
 
-    unsigned int OverCharging : 1;               // 充电过流标志
-    unsigned int OverDischarging : 1;            // 放电过流标志
+    unsigned int ModbusChargeControl :1;        // 上位机控制充电
+    unsigned int ModbusDischargeControl :1;     // 上位机控制放电
 
-    unsigned int DischargeProetctStatus : 1;        // 放电硬件保护开关状态
-    unsigned int DischargeProtectReset  : 1;        // 放电硬件保护复位
+    unsigned int OverCharging :1;               // 充电过流标志
+    unsigned int OverDischarging :1;            // 放电过流标志
 
-    unsigned int MaintainDischargeFlag : 1;          // 维护放电标志
+    unsigned int MaintainDischargeFlag :1;          // 维护放电标志
+    unsigned int ACSwitchStatus :1;                 // 外部开关状态
 
-    unsigned int CurrentUpdateFlag : 1;              // 电流更新标志
-    unsigned int DeviceStatusFlag : 1;               // 设备状态更新标志
+    unsigned int TempUpdateFlag :1;              // 温度更新标志
+    unsigned int DeviceStatusFlag :1;               // 设备状态更新标志
 
     Power_Board_e DeviceStatus;             // 设备状态
     int BMSStatus;                          // BMS状态
@@ -48,20 +50,28 @@ typedef struct Power_Baord_Info
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
-    uint16_t SampleValue;                   // 电流采样值
+    uint16_t TempSampleValue[4];            // 温度AD采样值
+    uint16_t TempratureValue[4];            // 主板温度
     uint16_t ChargeCurrent;                 // 充电电流
     uint16_t DischargeCurrent;              // 放电电流
 
     struct Power_Board_Alarm AlarmStatus[ALARM_ALL];   //所有的报警状态
-}Power_Baord_Info_t;
+} Power_Baord_Info_t;
 #pragma pack()
 
 Power_Baord_Info_t PowerBaordInfo;
+struct rt_timer TempSampleTimer;
+SampleBuff TempData[ADC1_CHANNEL_CNT];
 
-Power_Board_e get_power_board_status(void){return PowerBaordInfo.DeviceStatus;}
-FlagStatus    get_maintain_discharge_flag(void)
+void temprature_sample_func(void *parameter);
+
+Power_Board_e get_power_board_status(void)
 {
-    if(PowerBaordInfo.MaintainDischargeFlag == SET)
+    return PowerBaordInfo.DeviceStatus;
+}
+FlagStatus get_maintain_discharge_flag(void)
+{
+    if (PowerBaordInfo.MaintainDischargeFlag == SET)
         return SET;
     else
         return RESET;
@@ -73,16 +83,78 @@ FlagStatus    get_maintain_discharge_flag(void)
  */
 void charger_control(FunctionalState State)
 {
+    if(State == PowerBaordInfo.HisChargeEnable)
+        return;
 
+    if(PowerBaordInfo.ChargeEnable == ENABLE)
+        ENABLE_BATTERY_CHARGING();
+    else
+        DISABLE_BATTERY_CHARGING();
+
+    PowerBaordInfo.HisChargeEnable = State;
 }
 
 /**
- * 控制逆变器开关
+ * 控制逆变器开关, 电池输出控制
  * @param State
  */
+struct rt_timer BatteryControlTimer;
+
+// 电池开关延迟控制
+void battery_timeout_func(void *parameter)
+{
+    if(PowerBaordInfo.DischargEnable == ENABLE)
+    {
+        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET);
+        // 需要延迟打开
+        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+    }
+    else
+    {
+        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
+        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+    }
+
+}
+
 void inverter_control(FunctionalState State)
 {
+    rt_tick_t   TimeoutTick;
+    if(State == PowerBaordInfo.HisDischargEnable)
+        return;
 
+    if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.MaintainDischargeFlag == ENABLE)
+    {
+        TimeoutTick = 2500;
+
+        ENABLE_BATTERY_OUTPUT();
+        rt_timer_stop(&BatteryControlTimer);
+        rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
+
+        if(rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_GET_STATE, &TimeoutTick) == RT_EOK)
+        {
+            if(TimeoutTick == RT_TIMER_FLAG_DEACTIVATED)
+                rt_timer_start(&BatteryControlTimer);
+        }
+    }
+    else
+    {
+        TimeoutTick = 2500;
+        DISABLE_BATTERY_OUTPUT();
+
+        // 停止前一阶段
+        rt_timer_stop(&BatteryControlTimer);
+
+        rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
+
+        if(rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_GET_STATE, &TimeoutTick) == RT_EOK)
+        {
+            if(TimeoutTick == RT_TIMER_FLAG_DEACTIVATED)
+                rt_timer_start(&BatteryControlTimer);
+        }
+    }
+
+    PowerBaordInfo.HisDischargEnable = State;
 }
 
 void __exter_pin_control(void)
@@ -92,6 +164,36 @@ void __exter_pin_control(void)
 
     charger_control(PowerBaordInfo.ChargeEnable);
     inverter_control(PowerBaordInfo.DischargEnable);
+}
+
+/**
+ * #breif 控制维护放电
+ * @param State     ENABLE：使能维护放电；DISABLE：关闭
+ * @return
+ */
+rt_err_t maintainous_discharge_control(FunctionalState State)
+{
+    if(!IS_FUNCTIONAL_STATE(State))
+    {
+        LOG_E("maintainous discharge control parameter error");
+        return RT_EINVAL;
+    }
+
+    // 开启维护放电
+    if(ENABLE == State)
+    {
+        PowerBaordInfo.MaintainDischargeFlag = SET;                          // 打开维护放电
+        PowerBaordInfo.ACSwitchStatus = SET;
+    }
+
+    // 关闭维护放电
+    else
+    {
+        PowerBaordInfo.MaintainDischargeFlag = RESET;                          // 打开维护放电
+        PowerBaordInfo.ACSwitchStatus = RESET;
+    }
+
+    return RT_EOK;
 }
 
 #define ALARAM_SETTING_MAPPING(x, y)    \
@@ -105,29 +207,31 @@ void __exter_pin_control(void)
         }
 
 struct Power_Board_Alarm DEFAULT_SETTING[ALARM_ALL] = {
-        ALARAM_SETTING_MAPPING(3, 60000),           // 充电过流
-        ALARAM_SETTING_MAPPING(1, 60000),           // BMS充电保护
-        ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
-        ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
-        ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
-        ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
-        ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
-        ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
-        ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
-        ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
-        ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
-        ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
-        ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
+ALARAM_SETTING_MAPPING(3, 60000),           // 充电过流
+ALARAM_SETTING_MAPPING(1, 60000),           // BMS充电保护
+ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
+ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
+ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
+ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
+ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
+ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
+ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
+ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
+ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
+ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
+ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
 };
 
 // 初始化功率板结构体
 void __init_power_board(void)
 {
-    PowerBaordInfo.ACInputEnable    = ENABLE;
-    PowerBaordInfo.ChargeEnable     = ENABLE;
-    PowerBaordInfo.DischargEnable   = ENABLE;
-    PowerBaordInfo.ChargeProtectReset = DISABLE;
-    PowerBaordInfo.DischargeProtectReset = DISABLE;
+    PowerBaordInfo.ACInputEnable = ENABLE;
+    PowerBaordInfo.ChargeEnable = ENABLE;
+    PowerBaordInfo.DischargEnable = ENABLE;
+    PowerBaordInfo.HisChargeEnable = DISABLE;
+    PowerBaordInfo.HisDischargEnable = DISABLE;
+    PowerBaordInfo.ModbusChargeControl = ENABLE;
+    PowerBaordInfo.ModbusDischargeControl = ENABLE;
     PowerBaordInfo.ChargeControlFlag = 0;
     PowerBaordInfo.DischargeControlFlag = 0;            // 将控制标志位置位后，执行对应的引脚控制
     // 初始化本安输出槽
@@ -137,7 +241,7 @@ void __init_power_board(void)
 
     __exter_pin_control();
 
-    for (int i  = 0; i < ALARM_ALL; i++ )
+    for (int i = 0; i < ALARM_ALL; i++)
     {
         PowerBaordInfo.AlarmStatus[i] = DEFAULT_SETTING[i];
     }
@@ -147,100 +251,268 @@ void __init_power_board(void)
 // 初始化adc采集功能
 ADC_HandleTypeDef hadc1;
 DMA_HandleTypeDef hdma_adc1;
-uint16_t ADCSampleBuff[ADC_SAMPLE_COUNT] = {0};
+uint16_t ADCConvrtBuff[ADC1_CHANNEL_CNT] = { 0 };                     // ADC DMA传输数据暂存处
+uint16_t ADCSampleBuff[ADC1_CHANNEL_CNT][ADC_SAMPLE_COUNT] = { 0 };
+uint8_t DMASampleCounts = 0;      // DMA 传输完成计数计数
 uint8_t dma_compelte_flag = 0;      // DMA 传输完成标志位
 
 void __init_adc_dma(void)
-{}
+{
+    /* Peripheral clock enable */
+    __HAL_RCC_ADC1_CLK_ENABLE()
+    ;
+    __HAL_RCC_DMA1_CLK_ENABLE()
+    ;
+
+    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
+    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+
+    /* ADC1 DMA Init */
+    /* ADC1 Init */
+    hdma_adc1.Instance = DMA1_Channel1;
+    hdma_adc1.Init.Direction = DMA_PERIPH_TO_MEMORY;
+    hdma_adc1.Init.PeriphInc = DMA_PINC_DISABLE;
+    hdma_adc1.Init.MemInc = DMA_MINC_ENABLE;
+    hdma_adc1.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
+    hdma_adc1.Init.MemDataAlignment = DMA_MDATAALIGN_HALFWORD;
+    hdma_adc1.Init.Mode = DMA_NORMAL;
+    hdma_adc1.Init.Priority = DMA_PRIORITY_MEDIUM;
+    if (HAL_DMA_Init(&hdma_adc1) != HAL_OK)
+    {
+        RT_ASSERT(RT_FALSE);
+    }
+
+    __HAL_LINKDMA(&hadc1, DMA_Handle, hdma_adc1);
+}
 
 void __init_adc_sample(void)
-{}
+{
+    ADC_ChannelConfTypeDef sConfig = { 0 };
+
+    __HAL_RCC_ADC1_CLK_ENABLE()
+    ;
+
+    hadc1.Instance = ADC1;
+    hadc1.Init.ScanConvMode = ADC_SCAN_ENABLE;
+    hadc1.Init.ContinuousConvMode = DISABLE;
+    hadc1.Init.DiscontinuousConvMode = DISABLE;
+    hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+    hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+    hadc1.Init.NbrOfConversion = ADC1_CHANNEL_CNT;
+    if (HAL_ADC_Init(&hadc1) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    /** Configure Regular Channel
+     */
+    sConfig.Channel = ADC_CHANNEL_10;
+    sConfig.Rank = ADC_REGULAR_RANK_1;
+    sConfig.SamplingTime = ADC_SAMPLETIME_13CYCLES_5;
+    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    sConfig.Channel = ADC_CHANNEL_11;
+    sConfig.Rank = ADC_REGULAR_RANK_2;
+    sConfig.SamplingTime = ADC_SAMPLETIME_13CYCLES_5;
+    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    sConfig.Channel = ADC_CHANNEL_12;
+    sConfig.Rank = ADC_REGULAR_RANK_3;
+    sConfig.SamplingTime = ADC_SAMPLETIME_13CYCLES_5;
+    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+
+    sConfig.Channel = ADC_CHANNEL_13;
+    sConfig.Rank = ADC_REGULAR_RANK_4;
+    sConfig.SamplingTime = ADC_SAMPLETIME_13CYCLES_5;
+    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+    {
+        Error_Handler();
+    }
+    __init_adc_dma();
+
+    if (HAL_OK != HAL_ADCEx_Calibration_Start(&hadc1))
+        LOG_E("ADC calibration error\n");
+
+    // 定时采集温度ADC数据
+    rt_timer_init(&TempSampleTimer, "CURT", temprature_sample_func, RT_NULL, 10,
+            RT_TIMER_FLAG_PERIODIC | RT_TIMER_FLAG_SOFT_TIMER);
+    rt_timer_start(&TempSampleTimer);
+}
 
 void DMA1_Channel1_IRQHandler(void)
 {
     HAL_DMA_IRQHandler(&hdma_adc1);
 }
 
+/**
+ * DMA 传输完成中断回调函数
+ * @param hadc
+ */
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
+{
+    // 将DMA传输的数据传递到采集数据BUFF中
+    for (int i = 0; i < ADC1_CHANNEL_CNT; i++)
+    {
+        ADCSampleBuff[i][DMASampleCounts] = ADCConvrtBuff[i];
+    }
+
+    DMASampleCounts++;
+
+    // 当采集数量达到数量后停止采集
+    if (DMASampleCounts >= ADC_SAMPLE_COUNT)
+        rt_timer_stop(&TempSampleTimer);
+}
+
+void temprature_sample_func(void *parameter)
+{
+    HAL_ADC_Start_DMA(&hadc1, (uint32_t*) &ADCConvrtBuff, (ADC1_CHANNEL_CNT));
+}
+
+void _init_temprature_data_buff(void)
+{
+    for (int i = 0; i < ADC1_CHANNEL_CNT; i++)
+    {
+        _init_sample_buff(&TempData[i]);
+    }
+}
 
 /***************************************************************************************/
 /**
  * @brief 将采集到的AD数据转换成实际电流值
  * @param value AD采样数据
  */
-void adc_value_convert_to_VC(uint16_t value)
+uint16_t TempMapping[] = { 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110,
+        115, 120, 125 };
+uint16_t RegMapping[] = { 27219, 22021, 17926, 14674, 12081, 10000, 8315, 6948, 5834, 4917, 4161, 3535, 3014, 2586, 2228, 1925, 1669, 1452,
+        1268, 1110, 974, 858, 758, 671, 596, 531};
+
+uint16_t adc_value_convert_to_temprature(uint16_t value)
 {
     // 获取参数
-    Power_Board_Parameter_t *Setting = &get_data_center_info()->DeviceParameter.PowerBoardSetting;
+    uint16_t TempData = 0;
 
-    if(value > Setting->DisChargingFitting.ZeroDrift) //放电
+    // 先计算成对应电阻, 采样电压不应超过3.3V
+    if(value >= 4096)
+        return  0xFFFF;
+
+    uint16_t Res = (uint16_t)(10000 * value / (4096 - value));
+
+    // 根据折半查找法,查找区间后，再进行插值计算
+    uint8_t MAP_NUMS = sizeof(RegMapping) / sizeof(RegMapping[0]);
+    int i = 0;
+    for(; i < MAP_NUMS; i++)
     {
-        float a = Setting->DisChargingFitting.a;
-        float b  = Setting->DisChargingFitting.b;
-        PowerBaordInfo.DischargeCurrent = (uint16_t)(a * (value - Setting->DisChargingFitting.ZeroDrift));
-        PowerBaordInfo.ChargeCurrent = 0;
-        UNUSED(b);
+        // 当从大到小遍历，当第一次大于等于时，取该值
+        if(RegMapping[i] <= Res)
+            break;
     }
-    else if(value < Setting->ChargingFitting.ZeroDrift)// 充电
-    {
-        float a = Setting->ChargingFitting.a;
-        float b  = Setting->ChargingFitting.b;
-        PowerBaordInfo.DischargeCurrent = 0;
-        PowerBaordInfo.ChargeCurrent = (uint16_t)(a * (value - Setting->ChargingFitting.ZeroDrift));
-        UNUSED(b);
-    }
+
+    // 利用插值法计算温度
+    if(i == 0)
+        TempData = 0; // 温度为0℃
     else
     {
-        PowerBaordInfo.DischargeCurrent = 0;
-        PowerBaordInfo.ChargeCurrent = 0;
+        uint16_t R0, R1, T0, T1;
+        R0 = RegMapping[i]; R1 = RegMapping[i - 1];
+        T0 = TempMapping[i]; T1 = TempMapping[i - 1];
+
+        // 根据插值法一一对应
+        TempData = (R0 - Res) / (R0 - R1) * (T1 - T0) + T0;
     }
 
-    PowerBaordInfo.SampleValue = value;
-    PowerBaordInfo.CurrentUpdateFlag = SET;
+    return TempData;
+}
+
+/**
+ * @brief 处理采集的数据，进行高斯滤波后，取平均
+ * @param Data
+ * @param count
+ * @return
+ */
+uint16_t process_sample_data(uint16_t *Data, uint16_t count)
+{
+    uint32_t TempSum = 0;
+    uint16_t Average = 0;
+
+//    gaussian_filter(Data, count);       // 高斯滤波
+    bubble_sortArray(Data, count);
+
+    for (int i = 3; i < count - 3; i++)
+        TempSum += Data[i];
+
+    Average = (uint16_t) (TempSum / (count - 6));
+
+    return Average;
 }
 
 void adc_handle(void)              // 处理adc采样数据
-{}
+{
+    uint16_t TempADCValue[ADC1_CHANNEL_CNT] = { 0 };  // AD采样数据处理结果
+
+    // 处理采样数据
+    for (int i = 0; i < ADC1_CHANNEL_CNT; i++)
+    {
+        TempADCValue[i] = process_sample_data(ADCSampleBuff[i], ADC_SAMPLE_COUNT);
+        TempADCValue[i] = arry_abnormal_value(TempADCValue[i], &TempData[i]);
+        PowerBaordInfo.TempSampleValue[i] = TempADCValue[i];
+        PowerBaordInfo.TempratureValue[i] = adc_value_convert_to_temprature(PowerBaordInfo.TempSampleValue[i]);
+    }
+
+    PowerBaordInfo.TempUpdateFlag = SET;
+    rt_timer_start(&TempSampleTimer);
+}
 
 rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 {
     rt_err_t Result;
-    switch(Flag)
+    switch (Flag)
     {
-        case ALARM_UNSET:
-            Result = reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
-            break;
-        case ALARM_SET:
-            Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
-            break;
-        case ALARM_SET_LOCK:
-            return RT_EOK;
+    case ALARM_UNSET:
+        Result = reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
+        break;
+    case ALARM_SET:
+        Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
+        break;
+    case ALARM_SET_LOCK:
+        return RT_EOK;
 
         // 强制消警
-        case ALARM_CLEAR_FORCE:
-            Result = manaul_reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
-            break;
+    case ALARM_CLEAR_FORCE:
+        Result = manaul_reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
+        break;
     }
 
-    if(Result != RT_EOK)
+    if (Result != RT_EOK)
         return RT_ERROR;
 
     // 设置标志位
-    if(AlarmID <= ALARM_BMS_CHARGE_PROTECT_FAIL)
-       (Flag == ALARM_SET) ? SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID))
-                           : CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
+    if (AlarmID <= ALARM_BMS_CHARGE_PROTECT_FAIL)
+        (Flag == ALARM_SET) ?
+                SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID)) :
+                CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
 
-    else if(AlarmID <= ALARM_BMS_DISCHARGE_PROTECT_FAIL)
-        (Flag == ALARM_SET) ? SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID))
-                            : CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
+    else if (AlarmID <= ALARM_BMS_DISCHARGE_PROTECT_FAIL)
+        (Flag == ALARM_SET) ?
+                SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID)) :
+                CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
 
     else
     {
-        if(Flag == ALARM_SET)
+        if (Flag == ALARM_SET)
         {
             SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
         }
-        else if(Flag == ALARM_UNSET || Flag == ALARM_CLEAR_FORCE)
+        else if (Flag == ALARM_UNSET || Flag == ALARM_CLEAR_FORCE)
         {
             CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
@@ -250,9 +522,61 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
     return RT_EOK;
 }
 
+void slot_control_update(void)
+{
+    // 只控制前四路
+    uint8_t ControlFlag = (get_data_center_info()->OutputSlotData.OutputControlFlag  & 0x0F);
+
+    for(int i = 0; i < MAX_SLOT_NUM; i++)
+    {
+        if(ControlFlag & (0x0001 << i))
+            set_slot_control(i);
+        else
+            reset_slot_control(i);
+    }
+}
+
+#define MODBUS_PBI_UPDATE_EVENT     (MODBUS_CONTROL_MC_ENABLE_EVENT | MODBUS_CONTROL_MC_DISABLE_EVENT | MODBUS_CONTROL_BATTERY_CHARGE_ENABLE |\
+                                     MODBUS_CONTROL_BATTERY_CHARGE_DISABLE | MODBUS_CONTROL_BATTERY_DISCHARGE_ENABLE | MODBUS_CONTROL_BATTERY_DISCHARGE_DISABLE | MODBUS_CONTROL_SLOT_CONTROL_EVENT)
 void event_interrupt_handle(void)
 {
+    rt_event_t RecvEvent = get_modbus_control_event();
+    rt_uint32_t Recieves = 0;
 
+    if(rt_event_recv(RecvEvent, MODBUS_PBI_UPDATE_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &Recieves) == RT_EOK)
+    {
+        if(Recieves & MODBUS_CONTROL_MC_ENABLE_EVENT)
+            maintainous_discharge_control(ENABLE);
+
+        if(Recieves & MODBUS_CONTROL_MC_DISABLE_EVENT)
+            maintainous_discharge_control(DISABLE);
+
+        if(Recieves & MODBUS_CONTROL_BATTERY_CHARGE_ENABLE)
+            PowerBaordInfo.ModbusChargeControl = ENABLE;
+
+        if(Recieves & MODBUS_CONTROL_BATTERY_CHARGE_DISABLE)
+            PowerBaordInfo.ModbusChargeControl = DISABLE;
+
+        if(Recieves & MODBUS_CONTROL_BATTERY_DISCHARGE_DISABLE)
+            PowerBaordInfo.ModbusDischargeControl = DISABLE;
+
+        if(Recieves & MODBUS_CONTROL_BATTERY_DISCHARGE_ENABLE)
+            PowerBaordInfo.ModbusDischargeControl = ENABLE;
+
+        if(Recieves & MODBUS_CONTROL_SLOT_CONTROL_EVENT)
+            slot_control_update();
+    }
+
+
+    RecvEvent = get_interrupt_anti_shake_event();
+    if(rt_event_recv(RecvEvent, INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_MC_ENABLE_EVENT, RT_EVENT_FLAG_OR | RT_WAITING_NO, RT_WAITING_NO, &Recieves) == RT_EOK)
+    {
+        if(Recieves & INTERRUPT_MC_DISABLE_EVENT)
+            maintainous_discharge_control(DISABLE);
+
+        if(Recieves & INTERRUPT_MC_ENABLE_EVENT)
+            maintainous_discharge_control(ENABLE);
+    }
 }
 
 // 状态机为 NORMAL时的状态切换函数
@@ -261,13 +585,12 @@ void event_interrupt_handle(void)
 #define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
 #define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
 
-
 void power_baord_state_normal_transform(void)
 {
     Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
 
     // 充放电开关都禁止打开
-    if(!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
+    if (!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_BATTERY_ERROR;
         PowerBaordInfo.ACInputEnable = SET;
@@ -277,7 +600,7 @@ void power_baord_state_normal_transform(void)
     }
 
     // 维护放电状态， 不用再判断是否是充电异常状态
-    if(IS_MAINTAIN_DISCHARGE_SET() && IS_DISCHARGE_CONTROL_ENABLE())
+    if (IS_MAINTAIN_DISCHARGE_SET() && IS_DISCHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
         PowerBaordInfo.ACInputEnable = RESET;
@@ -287,7 +610,7 @@ void power_baord_state_normal_transform(void)
     }
 
     // 无外部交流，允许电池输出
-    else if(!IS_AC_INPUT_ENABLE() && IS_DISCHARGE_CONTROL_ENABLE())
+    else if (!IS_AC_INPUT_ENABLE() && IS_DISCHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARG;
         PowerBaordInfo.ACInputEnable = SET;
@@ -295,7 +618,7 @@ void power_baord_state_normal_transform(void)
         PowerBaordInfo.DischargEnable = SET;
     }
     // 有充电电流
-    else if(PowerBaordInfo.ChargeCurrent > 100)
+    else if (PowerBaordInfo.ChargeCurrent > 100)
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
         PowerBaordInfo.ACInputEnable = SET;
@@ -310,14 +633,13 @@ void power_baord_state_normal_transform(void)
         PowerBaordInfo.DischargEnable = SET;
     }
 
-
-    if(!IS_CHARGE_CONTROL_ENABLE())
+    if (!IS_CHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGING_ALARM;
         PowerBaordInfo.ChargeEnable = RESET;
     }
 
-    if(!IS_DISCHARGE_CONTROL_ENABLE())
+    if (!IS_DISCHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
         PowerBaordInfo.DischargEnable = RESET;
@@ -325,7 +647,7 @@ void power_baord_state_normal_transform(void)
 
     __exter_pin_control();
 
-    if(OldStatus != PowerBaordInfo.DeviceStatus)
+    if (OldStatus != PowerBaordInfo.DeviceStatus)
         PowerBaordInfo.DeviceStatusFlag = SET;
 }
 
@@ -337,39 +659,33 @@ void update_device_status_handle(void)
 void pintf_board_info(void)
 {
     rt_kprintf("\n\n==========================================================>\r\n");
-    LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus);
-    LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
+    LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus); LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
 //    LOG_D("ACInputStatus: %u", PowerBaordInfo.ACInputStatus);
-    LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET");
-    LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET");
-    LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag);
-    LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
+    LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET"); LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET"); LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag); LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
 }
 
 void synch_power_board_to_data_center(void)
 {
     // 数据进行同步到DataCenter
-    if(PowerBaordInfo.CurrentUpdateFlag == SET || PowerBaordInfo.DeviceStatusFlag == SET)
+    if (PowerBaordInfo.TempUpdateFlag == SET || PowerBaordInfo.DeviceStatusFlag == SET)
     {
         rt_event_t Event = get_synch_data_event();
 
         Power_Board_Data_t *Data = &get_data_center_info()->PowerBoardData;
-        Device_Running_Parameter_t *RunningData = &get_data_center_info()->RunningParameter;
 
-        Data->ChargingCurrent = PowerBaordInfo.ChargeCurrent;
-        Data->DischargingCurrent = PowerBaordInfo.DischargeCurrent;
+        Data->CavityTemp = PowerBaordInfo.TempratureValue[0];
+        Data->DischargeMOS1Temp = PowerBaordInfo.TempratureValue[1];
+        Data->ChargeMOSTemp = PowerBaordInfo.TempratureValue[2];
+        Data->DischargeMOS2Temp = PowerBaordInfo.TempratureValue[4];
+
         Data->DeviceStatus = PowerBaordInfo.DeviceStatus;
-        Data->OverChargeFlag = PowerBaordInfo.OverCharging;
-        Data->OverDisachargeFlag = PowerBaordInfo.OverDischarging;
         Data->ControlFlag = (PowerBaordInfo.DischargeControlFlag | PowerBaordInfo.ChargeControlFlag);
-
-        RunningData->CurrentSampleValue = PowerBaordInfo.SampleValue;
 
         // 送同步事件
         rt_event_send(Event, SYNCH_MAIN_CONTROL_EVENT);
 
-        PowerBaordInfo.CurrentUpdateFlag = RESET;
-        PowerBaordInfo.DeviceStatusFlag  = RESET;
+        PowerBaordInfo.TempUpdateFlag = RESET;
+        PowerBaordInfo.DeviceStatusFlag = RESET;
     }
 }
 
@@ -381,9 +697,12 @@ void _adc_task(void)
     static rt_tick_t PBAdcTick = 0;        // 记录ADC线程时间戳
 
     // 100ms 处理一次ADC 采集
-    if(rt_tick_get() - PBAdcTick > 100)
+    if (rt_tick_get() - PBAdcTick > 1000 && DMASampleCounts == ADC_SAMPLE_COUNT)
     {
-        // 处理充电放电电流数据
+        // 计数清零
+        DMASampleCounts = 0;
+
+        // 处理温度采集数据数据
         adc_handle();
         PBAdcTick = rt_tick_get();
     }
@@ -410,9 +729,9 @@ void _update_task(void)
 void _slot_task(void)
 {
     static rt_tick_t PBUpdateTick = 0;     // 记录设备信息更新时间戳
-    if(rt_tick_get() - PBUpdateTick > 500)
+    if (rt_tick_get() - PBUpdateTick > 1000)
     {
-        // 500 ms 读取一次输出槽信息
+        // 1000 ms 读取一次输出槽信息
         slot_read();
 
         PBUpdateTick = rt_tick_get();
@@ -427,7 +746,7 @@ void _pirnt_log(void)
     static rt_tick_t PrintTick = 0;        // 打印信息时间戳
 
     //  打印状态信息
-    if(rt_tick_get() - PrintTick > 1000)
+    if (rt_tick_get() - PrintTick > 1000)
     {
         pintf_board_info();
         PrintTick = rt_tick_get();
@@ -440,16 +759,17 @@ void PB_thread_entry(void *parameter)
 
     __init_power_board();
     __init_adc_sample();
+    _init_temprature_data_buff();
 
-    while(1)
+    while (1)
     {
-        // 100ms 处理一次
+        // 1000ms 处理一次
         _adc_task();
 
         // 实时处理
         _update_task();
 
-        // 500ms 处理一次安全栅输出
+        // 1000ms 处理一次安全栅输出
         _slot_task();
 
         // 1000ms 打印日志
@@ -459,7 +779,6 @@ void PB_thread_entry(void *parameter)
         rt_thread_delay(10);
     }
 }
-
 
 uint8_t PBThreadStack[PB_THREAD_STACK_SIZE] = { 0 };
 static struct rt_thread pb_thread;
@@ -482,5 +801,4 @@ static int pb_thread_init(void)
     return result;
 }
 INIT_APP_EXPORT(pb_thread_init);
-
 

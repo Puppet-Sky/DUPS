@@ -106,6 +106,20 @@ typedef int (*ModbusCallbackFunc)(m_uint16_t Register);
         OUTPUT_CHANNEL_INFO(7);\
         OUTPUT_CHANNEL_INFO(8)\
 
+#define SLOT_OUTPUT_INFO(x) \
+    m_uint16_t  SlotChannelVoltage##x;\
+    m_uint16_t  SlotChannelCurrent##x
+
+#define SLOT_OUTPUT_CONFIG  \
+        SLOT_OUTPUT_INFO(1);\
+        SLOT_OUTPUT_INFO(2);\
+        SLOT_OUTPUT_INFO(3);\
+        SLOT_OUTPUT_INFO(4);\
+        SLOT_OUTPUT_INFO(5);\
+        SLOT_OUTPUT_INFO(6);\
+        SLOT_OUTPUT_INFO(7);\
+        SLOT_OUTPUT_INFO(8)
+
 
 #pragma pack(1)
 typedef struct {
@@ -140,12 +154,16 @@ typedef struct {
     m_uint16_t OverdischargeProtectionFailure; // 过放保护失效
     m_uint16_t BatteryChargeControl;        // 电池充电控制
     m_uint16_t BatteryDischargeControl;     // 电池放电控制
+
     m_uint16_t ACOutputChannelNums;         // 交流输出路数
     m_uint16_t ACOutputControlFlag;         // 交流输出控制
-
     OUTPUT_CHANNEL_CONFIG;
 
-    m_uint16_t Reserved4[21];               // 保留
+    m_uint16_t SlotChannelNums;             // 安全栅输出路数
+    m_uint16_t SlotControlFlag;             // 安全栅输出控制
+    SLOT_OUTPUT_CONFIG;
+
+    m_uint16_t Reserved4[4];                // 保留
 
     SINGLE_BATTERY_CONFIG;
 } ModbusRegisterMapping;

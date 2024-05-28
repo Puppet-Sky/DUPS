@@ -192,13 +192,14 @@ void analyse_poll_data_pack(void)
     {
         PollData_t *Pack = (PollData_t *)COMM_comm_buff;
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+        rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->ACSWControlFlag == RESET) ? RESET : SET;
 
         // 当外部交流状态发生变化时 发送对应的事件
         if(ACData->ACState != (Pack->ACState == RESET))
         {
-            rt_event_t SendEvent = get_device_status_event();
+            SendEvent = get_device_status_event();
             if(Pack->ACState == RESET)
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_DISCONN_EVENT);
             else
@@ -212,6 +213,10 @@ void analyse_poll_data_pack(void)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
         }
+
+        // 更新AC板数据
+        SendEvent = get_synch_data_event();
+        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
 
     }
 }

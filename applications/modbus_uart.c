@@ -198,17 +198,14 @@ void _update_register_from_bms(void)
        uint16_t Voltage;                // 单体电池的电压
        uint16_t BalanceStatus;          // 单体电池的均衡状态
        int16_t  Temperature;             // 单体电池的温度（有符号）
-       uint16_t Reserved[2];               // 保留
    };
 
    struct SingleBattery *StartAddress = (struct SingleBattery  *)&(ModBusData.SingleBatteryVoltage1);
    for(int i = 0; i < Temp->bat_num; i++)
    {
-
        StartAddress[i].Voltage = Temp->bat_data[i].bat_voltage_single;
        StartAddress[i].Temperature = Temp->bat_data[i].bat_temp/10;          //modbus上协议上只要整数位
        StartAddress[i].BalanceStatus = Temp->bat_data[i].bat_balance_status;
-       rt_memset(StartAddress[i].Reserved, 0xFF, sizeof(StartAddress[i].Reserved));
    }
 }
 
@@ -217,15 +214,62 @@ void _update_register_from_PB(void)
     extern ModbusRegisterMapping ModBusData;
     Power_Board_Data_t *Temp = &get_data_center_info()->PowerBoardData;
 
-//    ModBusData.OutputVoltage[0] = (uint16_t)(Temp->ACOutputVolage >> 16);
-//    ModBusData.OutputVoltage[1] = (uint16_t)(Temp->ACOutputVolage);
-//    ModBusData.OutputMode = (Temp->ACInputStatus ? 0 : 1);
-//    ModBusData.OutputFrequency = Temp->ACFrequence;
-//    ModBusData.LoadCurrent = Temp->ACCurrent;
-//    ModBusData.LoadPower = Temp->LoadPower;
-//    ModBusData.MaintenanceDischarge = Temp->MaintainDischargeFlag;
-//    ModBusData.ExternalOutput = Temp->ACOutputFlag;
+    ModBusData.MaintenanceDischarge = Temp->MaintainDischargeFlag;
+
     UNUSED(Temp);
+}
+
+void _update_register_from_ACB(void)
+{
+    extern ModbusRegisterMapping ModBusData;
+    AC_Board_Data_t *Temp = &get_data_center_info()->ACData;
+
+    ModBusData.OutputMode = (Temp->ACState == SET) ? 1 : 0;
+
+    ModBusData.ACOutputChannelNums = Temp->OutputMaxChannelNums;
+    ModBusData.ACOutputControlFlag = Temp->OutputControlFlag;
+
+    struct SingleACOutput
+    {
+        uint16_t ACVoltage;         // 交流电压，单位0.1V
+        uint16_t ACCurrent;         // 交流电流，单位mA
+        uint16_t ACPower;           // 有功功率，单位W
+        uint16_t Frequncy;          // 交流电频率， 0.01Hz
+        uint16_t PowerFac;          // 功率因素，单位0.001
+    };
+
+    struct SingleACOutput *StartAddress = (struct SingleACOutput  *)&(ModBusData.OutputChannelVoltage1);
+    for(int i = 0; i < Temp->OutputMaxChannelNums; i++)
+    {
+        StartAddress[i].ACVoltage = (uint16_t)(Temp->OutputChannel[i].ACVoltage / 1000);
+        StartAddress[i].ACCurrent = (uint16_t)(Temp->OutputChannel[i].ACCurrent / 10);
+        StartAddress[i].ACPower   = (uint16_t)(Temp->OutputChannel[i].ACPower / 1000);
+        StartAddress[i].Frequncy  = (uint16_t)(Temp->OutputChannel[i].Frequncy / 100);
+        StartAddress[i].PowerFac  = (uint16_t)(Temp->OutputChannel[i].PowerFac);
+    }
+}
+
+void _update_register_from_slot(void)
+{
+    extern ModbusRegisterMapping ModBusData;
+    Output_Slot_Data_t *Temp = &get_data_center_info()->OutputSlotData;
+
+    ModBusData.SlotControlFlag = Temp->OutputControlFlag;
+    ModBusData.SlotChannelNums = Temp->OutputChannelNums;
+
+    struct SingleSlotOutput
+    {
+        uint16_t SlotVoltage;         // 交流电压，单位mV
+        uint16_t SlotCurrent;         // 交流电流，单位mA
+    };
+
+    struct SingleSlotOutput *StartAddress = (struct SingleSlotOutput  *)&(ModBusData.SlotChannelVoltage1);
+    for(int i = 0; i < Temp->OutputChannelNums; i++)
+    {
+        StartAddress[i].SlotVoltage = Temp->SingleData[i].Voltage;
+        StartAddress[i].SlotCurrent = Temp->SingleData[i].Current;
+    }
+
 }
 
 void modbus_thread_entry(void *parameter)
@@ -239,8 +283,7 @@ void modbus_thread_entry(void *parameter)
         /* 接收到数据，开始处理上位机命令*/
         rt_event_t ReEvent = get_modbus_control_event();
         rt_uint32_t Recieves;
-        if(rt_event_recv(ReEvent, MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE | MODBUS_REGISTER_ACB_UPDATE,
-                RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_FOREVER, &Recieves) == RT_EOK)
+        if(rt_event_recv(ReEvent, MODBUS_REIGSTER_UPDATE_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_FOREVER, &Recieves) == RT_EOK)
         {
             if(Recieves & MODBUS_UPPER_POLL_DATA_EVENT)
             {
@@ -256,7 +299,10 @@ void modbus_thread_entry(void *parameter)
                 _update_register_from_PB();
 
             if(Recieves & MODBUS_REGISTER_ACB_UPDATE)
-                ;
+                _update_register_from_ACB();
+
+            if(Recieves & MODBUS_REGISTER_SLOT_UPDATE)
+                _update_register_from_slot();
         }
 
         rt_thread_delay(50);

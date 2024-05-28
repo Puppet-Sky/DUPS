@@ -429,6 +429,44 @@ void bubble_sortArray(uint16_t *arr, int size)
         }
     }
 }
+
+/**
+ * 循环队列取平均
+ * @param value
+ * @param Buff
+ * @return
+ */
+uint16_t arry_abnormal_value(uint16_t value, SampleBuff* Buff)
+{
+    uint32_t TotalSum = 0;
+    // 将数据填入Buff中
+    Buff->DataBuff[Buff->Buffptr] = value;
+
+    // BUFF里面最多存有TEMP_NUM个数据
+    if (++Buff->DataNum >= TEMP_NUM)
+        Buff->DataNum = TEMP_NUM;
+
+    // 下一个数据存放的位置 循环存放
+    Buff->Buffptr = (Buff->Buffptr + 1) % TEMP_NUM;
+
+    for (int i = EXCLUDE_RANGE; i < Buff->DataNum - EXCLUDE_RANGE; i++)
+        TotalSum += Buff->DataBuff[i];
+
+    // 不使用平均，直接使用前一个数据作为输出
+    Buff->LastValidValue = (uint16_t)(TotalSum / (Buff->DataNum));
+
+    return Buff->LastValidValue;
+}
+
+void _init_sample_buff(SampleBuff *Buff)
+{
+    Buff->Buffptr = 0;
+    Buff->DataNum = 0;
+    Buff->ErrorCounts = 0;
+    Buff->LastValidValue = 0;
+}
+
+
 /**
   * @brief: 计算指定长度数据的累加和
   * @param[in] {u8} *pData 数据首地址指针
@@ -476,6 +514,7 @@ void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size)
 char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, WK2124_IRQ};
 GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, };
 rt_tick_t TriggerTimestamp[32] = {0};
+rt_tick_t TriggerTimeout[32] = {100, 100, 100, 100, 100, 10, 10};
 #define INTERVAL_TRIGGER_TIME       200
 void interrupt_anti_shake(void)
 {
@@ -496,12 +535,11 @@ void interrupt_anti_shake(void)
         }
     }
 
-
     int i = 0;
     // 按位检测事件是否可以防抖发送了
     while(INTERRUPT_ALL_EVENT >> i)
     {
-        if(TriggerTimestamp[i] != 0 && rt_tick_get() - TriggerTimestamp[i] > INTERVAL_TRIGGER_TIME)
+        if(TriggerTimestamp[i] != 0 && rt_tick_get() - TriggerTimestamp[i] > TriggerTimeout[i])
         {
             // 读取触发电平
             if(gpio_read_input(InterruptMap[i]) == InterruptState[i])
@@ -517,10 +555,29 @@ void interrupt_anti_shake(void)
 
 }
 
-// 检测输出槽关断控制
-void output_slot_control_detect(void)
+void event_forwarding(void)
 {
+    rt_event_t ReEvent, SendEvent;
+    rt_uint32_t Recieves;
 
+    ReEvent = get_synch_data_event();
+    SendEvent = get_modbus_control_event();
+
+    if(rt_event_recv(ReEvent, SYNCH_ALL_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR ,
+            RT_WAITING_NO, &Recieves) == RT_EOK)
+    {
+        if(Recieves & SYNCH_BMS_EVENT)
+            rt_event_send(SendEvent, MODBUS_REGISTER_BMS_UPDATE);
+
+        if(Recieves & SYNCH_MAIN_CONTROL_EVENT)
+            rt_event_send(SendEvent, MODBUS_REGISTER_PBI_UPDATE);
+
+        if(Recieves & SYNCH_ACB_RECV_EVENT)
+            rt_event_send(SendEvent, MODBUS_REGISTER_ACB_UPDATE);
+
+        if(Recieves & SYNCH_SLOT_EVENT)
+            rt_event_send(SendEvent, MODBUS_REGISTER_SLOT_UPDATE);
+    }
 }
 
 void Global_thread_entry(void *parameter)

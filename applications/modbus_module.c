@@ -30,6 +30,10 @@ ModbusRegisterMapping ModBusData;                               //MODBUS寄存�
 #define OUTPUT_CHANNEL_STARTADDRESS             39
 #define OUTPUT_CHANNEL_TOTAL_SIZE               5
 
+#define SLOT_CHANNEL_NUM                        8
+#define SLOT_CHANNEL_STARTADDRESS               81
+#define SLOT_CHANNEL_TOTAL_SIZE                 2
+
 #define SENSOR_DEVICE_PULL_INFO_START_ADDRESS   101        // 第一个传感器轮询数据起始地址
 #define SENSOR_DEVICE_PULL_INFO_TOTAL_SIZE      3           // 一个传感器轮询的数据总量
 //#define READ_ONLY       0x00
@@ -55,6 +59,9 @@ typedef struct {
                                     {OUTPUT_CHANNEL_STARTADDRESS + OUTPUT_CHANNEL_TOTAL_SIZE * (x - 1) + 3, offsetof(ModbusRegisterMapping, OutputChannelFrequency##x), READ_ONLY},\
                                     {OUTPUT_CHANNEL_STARTADDRESS + OUTPUT_CHANNEL_TOTAL_SIZE * (x - 1) + 4, offsetof(ModbusRegisterMapping, OutputChannelFactor##x), READ_ONLY}
 
+#define SLOT_CHANNEL_MAPPING(x)     {SLOT_CHANNEL_STARTADDRESS + SLOT_CHANNEL_TOTAL_SIZE * (x - 1) + 0, offsetof(ModbusRegisterMapping, SlotChannelVoltage##x), READ_ONLY},\
+                                    {SLOT_CHANNEL_STARTADDRESS + SLOT_CHANNEL_TOTAL_SIZE * (x - 1) + 1, offsetof(ModbusRegisterMapping, SlotChannelCurrent##x), READ_ONLY}
+
 // 寄存器映射结构体数组             每一个
 #define BATTERY_MAPPING(x)  {(BATTERY_DEVICE_START_ADDRESS + 4*(x-1) + 0), offsetof(ModbusRegisterMapping, SingleBatteryVoltage##x), READ_ONLY},\
                             {(BATTERY_DEVICE_START_ADDRESS + 4*(x-1) + 1), offsetof(ModbusRegisterMapping, SingleBatteryBalanceStatus##x),   READ_ONLY},\
@@ -62,7 +69,7 @@ typedef struct {
 
 //映射数组1 映射地址 1~100
 #define MAPPING1_SATRT_ADDRESS      1
-#define MAPPING1_END_ADDRESS        38
+#define MAPPING1_END_ADDRESS        36
 RegisterMapping ModbusMapping1[] = {
     {1,     offsetof(ModbusRegisterMapping, Address),                           READ_WRITE},    // 设备地址号 - 读写
     {2,     offsetof(ModbusRegisterMapping, ProgramVersion),                    READ_ONLY},     // 程序版本号 - 只读
@@ -94,14 +101,14 @@ RegisterMapping ModbusMapping1[] = {
     {34,    offsetof(ModbusRegisterMapping, OverdischargeProtectionFailure),    READ_ONLY},     // 过放保护失效 - 只读
     {35,    offsetof(ModbusRegisterMapping, BatteryChargeControl),    READ_WRITE},     // 过放保护失效 - 只读
     {36,    offsetof(ModbusRegisterMapping, BatteryDischargeControl),    READ_WRITE},     // 过放保护失效 - 只读
-    {37,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 过放保护失效 - 只读
-    {38,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 过放保护失效 - 只读
 };
 
 //映射数组2 映射地址 101~179
-#define MAPPING2_SATRT_ADDRESS      39
+#define MAPPING2_SATRT_ADDRESS      37
 #define MAPPING2_END_ADDRESS        100
 RegisterMapping ModbusMapping2[] = {
+        {37,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 交流输出路数 - 只读
+        {38,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 交流输出控制 - 只读
         OUTPUT_CHANNEL_MAPPING(1),
         OUTPUT_CHANNEL_MAPPING(2),
         OUTPUT_CHANNEL_MAPPING(3),
@@ -110,7 +117,17 @@ RegisterMapping ModbusMapping2[] = {
         OUTPUT_CHANNEL_MAPPING(6),
         OUTPUT_CHANNEL_MAPPING(7),
         OUTPUT_CHANNEL_MAPPING(8),
-        {79, offsetof(ModbusRegisterMapping, Reserved4),    READ_ONLY}
+        {79,    offsetof(ModbusRegisterMapping, SlotChannelNums),    READ_ONLY},        // 安全栅输出路数 - 只读
+        {80,    offsetof(ModbusRegisterMapping, SlotControlFlag),    READ_WRITE},       // 安全栅输出控制 - 读写
+        SLOT_CHANNEL_MAPPING(1),
+        SLOT_CHANNEL_MAPPING(2),
+        SLOT_CHANNEL_MAPPING(3),
+        SLOT_CHANNEL_MAPPING(4),
+        SLOT_CHANNEL_MAPPING(5),
+        SLOT_CHANNEL_MAPPING(6),
+        SLOT_CHANNEL_MAPPING(7),
+        SLOT_CHANNEL_MAPPING(8),
+        {97, offsetof(ModbusRegisterMapping, Reserved4),    READ_ONLY}
 
 };
 
@@ -263,6 +280,9 @@ void modbus_register_init(m_uint16_t Address, m_uint16_t Threshold)
         Sensor[i].SingleBatteryTemperature = 0;
         Sensor[i].SingleBatteryReserved = 0;
     }
+
+    ModBusData.SlotChannelNums = 4;
+    ModBusData.SlotControlFlag = 0xFF;
 
 }
 
@@ -489,7 +509,7 @@ err_t __modbus_write_single_register(m_uint16_t Address, m_uint16_t WriteData)
     *((m_uint16_t*)&ModBusData + Address) = WriteData;
 
     // 添加回调函数
-    extern ModbusCallback CallbackAccess[9];
+    extern ModbusCallback CallbackAccess[10];
     // 执行回调
     m_uint16_t AccessLen = sizeof(CallbackAccess)/sizeof(CallbackAccess[0]);
     for(int i = 0; i < AccessLen; i++)
