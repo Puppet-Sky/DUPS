@@ -90,6 +90,9 @@ typedef enum
     POWER_BOARD_CHARGE,
     POWER_BOARD_DISCHARG,
     POWER_BOARD_MAINTAIN_DISCHARGE,
+    POWER_BAORD_CONTROLED_CHARGE,                // 电池充电受控
+    POWER_BOARD_CONTROLED_DISCHARGE,             // 电池放电受控
+    POWER_BOARD_CONTROLED_CHARGE_DISCHARGE,      // 电池充放电受控
     POWER_BOARD_CHARGING_ALARM,                  // 设备充电异常
     POWER_BOARD_DISCHARGING_ALARM,               // 设备放电异常
     POWER_BOARD_BATTERY_ERROR,                   // 设备电池故障， 充放电都不能进行
@@ -346,8 +349,13 @@ typedef struct Device_Saving_Parameter
 #define SYNCH_SLOT_EVENT                    (0x0001 << 2)               // 本安输出槽数据同步完成
 #define SYNCH_SLOT_CONTROL_EVENT            (0x0001 << 3)               // 本安输出控制脚
 #define SYNCH_ACB_RECV_EVENT                (0x0001 << 4)               // 接收到AC板数据
+#define SYNCH_ACB_AC_SW_ENABLE_EVENT        (0x0001 << 5)               // AC板交流控制开关打开
+#define SYNCH_ACB_AC_SW_DISABLE_EVENT       (0x0001 << 6)               // AC板交流控制开关关闭
+#define SYNCH_ACB_OUTPUT_CONTROL_EVENT      (0x0001 << 7)               // AC 交流输出控制
+#define SYNCH_ACB_POLL_DATA_EVENT           (0x0001 << 8)               // AC定时轮询数据
+#define SYNCH_ACB_CONTROL_RECV_EVENT        (0x0001 << 9)               // 接收到AC板控制状态的变化
 
-#define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_SLOT_CONTROL_EVENT | SYNCH_ACB_RECV_EVENT)
+#define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_ACB_RECV_EVENT)
 
 /* 设备状态事件 */
 #define DEVICE_STATUS_NORMAL_EVENT          (0x0001 << 0)               // 设备正常状态

@@ -271,6 +271,38 @@ void acb_analyse(rt_uint32_t Recieves)
     }
 }
 
+void send_control_pack(void)
+{
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+    ControlPack_t Pack;
+
+    Pack.Head.FrameHead = COMM_FRAME_HEAD;
+    Pack.Head.Command = AC_COMMAND_ISSUE_INSTRUCTION;
+    Pack.Head.Length = sizeof(Pack) - sizeof(Pack.Head);
+    Pack.Head.Length = BSWAP_16(Pack.Head.Length);
+
+    Pack.ACControlFlag = ACData->OutputControlFlag;
+    Pack.ACSWControlFlag = ACData->ACEnableControl;
+
+    Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));
+
+    _acb_send_one_frame_data(&Pack, sizeof(Pack));
+}
+
+void send_poll_data_pack(void)
+{
+    PollDataPack_t Pack;
+
+    Pack.Head.FrameHead = COMM_FRAME_HEAD;
+    Pack.Head.Command = AC_COMMAND_POLL_DATA;
+    Pack.Head.Length = sizeof(Pack) - sizeof(Pack.Head);
+    Pack.Head.Length = BSWAP_16(Pack.Head.Length);
+
+    Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));
+
+    _acb_send_one_frame_data(&Pack, sizeof(Pack));
+}
+
 /*******************************************************************************************************************/
 static rt_err_t acb_rx_ind(rt_device_t dev, rt_size_t size)
 {
@@ -305,6 +337,16 @@ void ac_board_set_device(const char* device_name)
     }
 }
 
+#define ACB_RECV_ALL_EVENTS      (SYNCH_ACB_RECV_EVENT | SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT)
+
+struct rt_timer ACPollTimer;
+
+void ac_poll_timer_timeout(void *parameter)
+{
+    rt_event_t SendEvent = get_synch_data_event();
+
+    rt_event_send(SendEvent, SYNCH_ACB_POLL_DATA_EVENT);
+}
 
 void ac_thread_entery(void *parameter)
 {
@@ -312,18 +354,46 @@ void ac_thread_entery(void *parameter)
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
 
+    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
+
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
         rt_uint32_t RecEvents = 0;
 
-        if(rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &RecEvents) == RT_EOK)
+        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &RecEvents) == RT_EOK)
         {
             if(RecEvents & SYNCH_ACB_RECV_EVENT)
             {
                 // 处理接收数据
                 acb_analyse(RecEvents);
                 rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+            }
+
+            if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)
+            {
+                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                ACData->ACEnableControl = ENABLE;
+
+                send_control_pack();
+            }
+
+            if(RecEvents & SYNCH_ACB_AC_SW_DISABLE_EVENT)
+            {
+                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                ACData->ACEnableControl = DISABLE;
+
+                send_control_pack();
+            }
+
+            if(RecEvents & SYNCH_ACB_OUTPUT_CONTROL_EVENT)
+            {
+                send_control_pack();
+            }
+
+            if(RecEvents & SYNCH_ACB_POLL_DATA_EVENT)
+            {
+                send_poll_data_pack();
             }
         }
     }

@@ -346,6 +346,8 @@ rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm)
 rt_err_t manaul_reset_alarm_state(Power_Board_Alarm_t Alarm)
 {
     Alarm->AlarmFlag = ALARM_UNSET;
+    Alarm->TriggerTimes = 0;
+    Alarm->FirstTriggerTime = 0;
     return RT_EOK;
 }
 
@@ -512,9 +514,9 @@ void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size)
 
 // 每个中断事件对应的引脚
 char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, WK2124_IRQ};
-GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, };
+GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_RESET, GPIO_PIN_SET };
 rt_tick_t TriggerTimestamp[32] = {0};
-rt_tick_t TriggerTimeout[32] = {100, 100, 100, 100, 100, 10, 10};
+rt_tick_t TriggerTimeout[32] = {100, 100, 100, 100, 100, 10, 10, 10};
 #define INTERVAL_TRIGGER_TIME       200
 void interrupt_anti_shake(void)
 {
@@ -588,6 +590,9 @@ void Global_thread_entry(void *parameter)
     {
         // 处理中断防抖
         interrupt_anti_shake();
+
+        // 事件转发
+        event_forwarding();
 
         rt_event_send(SendEvents, WATCHDOG_INTERPRETE_EVENT);
         rt_thread_delay(5);

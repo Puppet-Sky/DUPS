@@ -157,6 +157,7 @@ void upper_analyse(void *data)
     if(get_maintain_discharge_flag() && Pack->Data.bat_capiaity < DeviceData.ModbusSetting.MaintenanceDischargeThreshold)
     {
         // 关闭维护放电
+        modbus_maintainous_discharge_control(DISABLE);
     }
 
     // 电池电量低于5%时， 关闭电池输出

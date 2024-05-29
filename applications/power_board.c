@@ -24,7 +24,8 @@
 typedef struct Power_Baord_Info
 {
     unsigned int ACInputStatus :1;              // 交流输入状态
-    unsigned int ACInputEnable :1;              //交流输入控制状态
+    unsigned int ACInputEnable :1;              // 交流输入控制状态
+    unsigned int HisACInputEnbale :1;           // 历史交流输入控制状态
 
     unsigned int ChargeEnable :1;               // 充电开关使能
     unsigned int DischargEnable :1;             // 放电开关使能
@@ -159,11 +160,19 @@ void inverter_control(FunctionalState State)
 
 void __exter_pin_control(void)
 {
-    gpio_write_output(CHARGE_CONTROL, PowerBaordInfo.ChargeEnable);
-    gpio_write_output(BAT_CONTROL, PowerBaordInfo.DischargEnable);
-
     charger_control(PowerBaordInfo.ChargeEnable);
     inverter_control(PowerBaordInfo.DischargEnable);
+
+    if(PowerBaordInfo.HisACInputEnbale != PowerBaordInfo.ACInputEnable)
+    {
+        rt_event_t SendEvent = get_synch_data_event();
+
+        // 交流切换控制
+        if(PowerBaordInfo.ACInputEnable == ENABLE)
+            rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
+        else
+            rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
+    }
 }
 
 /**
@@ -191,6 +200,34 @@ rt_err_t maintainous_discharge_control(FunctionalState State)
     {
         PowerBaordInfo.MaintainDischargeFlag = RESET;                          // 打开维护放电
         PowerBaordInfo.ACSwitchStatus = RESET;
+    }
+
+    return RT_EOK;
+}
+
+/**
+ * 用于上位机控制维护放电，不会引起外部开关状态切换
+ * @param State
+ * @return
+ */
+rt_err_t modbus_maintainous_discharge_control(FunctionalState State)
+{
+    if(!IS_FUNCTIONAL_STATE(State))
+    {
+        LOG_E("maintainous discharge control parameter error");
+        return RT_EINVAL;
+    }
+
+    // 开启维护放电
+    if(ENABLE == State)
+    {
+        PowerBaordInfo.MaintainDischargeFlag = SET;                          // 打开维护放电
+    }
+
+    // 关闭维护放电
+    else
+    {
+        PowerBaordInfo.MaintainDischargeFlag = RESET;                          // 打开维护放电
     }
 
     return RT_EOK;
@@ -546,10 +583,10 @@ void event_interrupt_handle(void)
     if(rt_event_recv(RecvEvent, MODBUS_PBI_UPDATE_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &Recieves) == RT_EOK)
     {
         if(Recieves & MODBUS_CONTROL_MC_ENABLE_EVENT)
-            maintainous_discharge_control(ENABLE);
+            modbus_maintainous_discharge_control(ENABLE);
 
         if(Recieves & MODBUS_CONTROL_MC_DISABLE_EVENT)
-            maintainous_discharge_control(DISABLE);
+            modbus_maintainous_discharge_control(DISABLE);
 
         if(Recieves & MODBUS_CONTROL_BATTERY_CHARGE_ENABLE)
             PowerBaordInfo.ModbusChargeControl = ENABLE;
@@ -584,7 +621,9 @@ void event_interrupt_handle(void)
 #define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
 #define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
 #define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
+#define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
 
+#if 0
 void power_baord_state_normal_transform(void)
 {
     Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
@@ -650,6 +689,105 @@ void power_baord_state_normal_transform(void)
     if (OldStatus != PowerBaordInfo.DeviceStatus)
         PowerBaordInfo.DeviceStatusFlag = SET;
 }
+
+#else
+void power_baord_state_normal_transform(void)
+{
+    Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
+
+    // 充放电开关都禁止打开
+    if (!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
+    {
+        PowerBaordInfo.DeviceStatus = POWER_BOARD_BATTERY_ERROR;
+        PowerBaordInfo.ACInputEnable = ENABLE;
+        PowerBaordInfo.ChargeEnable = DISABLE;
+        PowerBaordInfo.DischargEnable = DISABLE;
+        return;
+    }
+    // 充电禁止
+    else if(!IS_CHARGE_CONTROL_ENABLE())
+    {
+        PowerBaordInfo.ChargeEnable = DISABLE;
+
+        if(IS_MAINTAIN_DISCHARGE_SET())
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
+            PowerBaordInfo.ACInputEnable = DISABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+        }
+        else
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGING_ALARM;
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+        }
+    }
+
+    // 放电禁止
+    else if(!IS_DISCHARGE_CONTROL_ENABLE())
+    {
+        PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
+        PowerBaordInfo.ACInputEnable = ENABLE;
+        PowerBaordInfo.ChargeEnable = ENABLE;
+        PowerBaordInfo.DischargEnable = DISABLE;
+    }
+
+    else
+    {
+        PowerBaordInfo.ACInputEnable = ENABLE;
+        PowerBaordInfo.ChargeEnable = ENABLE;
+        PowerBaordInfo.DischargEnable = ENABLE;
+        if(IS_MAINTAIN_DISCHARGE_SET())
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
+            PowerBaordInfo.ACInputEnable = DISABLE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+        }
+
+        else if(IS_BATTERY_FULL_SET())
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+        }
+        else if(IS_AC_INPUT_ENABLE())
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+        }
+        else
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARG;
+        }
+    }
+
+    // 检测是否被上位机控制
+    if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL || PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGE || PowerBaordInfo.DeviceStatus == POWER_BOARD_DISCHARG ||
+            PowerBaordInfo.DeviceStatus == POWER_BOARD_MAINTAIN_DISCHARGE)
+    {
+        if(PowerBaordInfo.MaintainDischargeFlag == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_CHARGE_DISCHARGE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+        }
+        else if(PowerBaordInfo.MaintainDischargeFlag == DISABLE)
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_DISCHARGE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+        }
+        else if(PowerBaordInfo.ModbusChargeControl == DISABLE)
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BAORD_CONTROLED_CHARGE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+        }
+    }
+
+    if (OldStatus != PowerBaordInfo.DeviceStatus)
+    {
+        PowerBaordInfo.DeviceStatusFlag = SET;
+        __exter_pin_control();
+    }
+}
+#endif
 
 void update_device_status_handle(void)
 {
