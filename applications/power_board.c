@@ -262,6 +262,8 @@ ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
 // 初始化功率板结构体
 void __init_power_board(void)
 {
+    rt_timer_init(&BatteryControlTimer, "DSGT", battery_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
+
     PowerBaordInfo.ACInputEnable = ENABLE;
     PowerBaordInfo.ChargeEnable = ENABLE;
     PowerBaordInfo.DischargEnable = ENABLE;
@@ -463,7 +465,7 @@ uint16_t adc_value_convert_to_temprature(uint16_t value)
         T0 = TempMapping[i]; T1 = TempMapping[i - 1];
 
         // 根据插值法一一对应
-        TempData = (R0 - Res) / (R0 - R1) * (T1 - T0) + T0;
+        TempData = (R1 - Res) / (R1 - R0) * (T0 - T1) + T1;
     }
 
     return TempData;
@@ -510,7 +512,7 @@ void adc_handle(void)              // 处理adc采样数据
 
 rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 {
-    rt_err_t Result;
+    rt_err_t Result = RT_ERROR;
     switch (Flag)
     {
     case ALARM_UNSET:
@@ -562,7 +564,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 void slot_control_update(void)
 {
     // 只控制前四路
-    uint8_t ControlFlag = (get_data_center_info()->OutputSlotData.OutputControlFlag  & 0x0F);
+    uint8_t ControlFlag = (get_data_center_info()->OutputSlotData.ManualControlFlag  & 0x0F);
 
     for(int i = 0; i < MAX_SLOT_NUM; i++)
     {
@@ -800,6 +802,11 @@ void pintf_board_info(void)
     LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus); LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
 //    LOG_D("ACInputStatus: %u", PowerBaordInfo.ACInputStatus);
     LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET"); LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET"); LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag); LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
+
+    for(int i = 0; i < 4; i++)
+        LOG_D("Temp%d: %d C", i, PowerBaordInfo.TempratureValue[i]);
+
+
 }
 
 void synch_power_board_to_data_center(void)
@@ -884,7 +891,7 @@ void _pirnt_log(void)
     static rt_tick_t PrintTick = 0;        // 打印信息时间戳
 
     //  打印状态信息
-    if (rt_tick_get() - PrintTick > 1000)
+    if (rt_tick_get() - PrintTick > 5000)
     {
         pintf_board_info();
         PrintTick = rt_tick_get();
@@ -914,7 +921,7 @@ void PB_thread_entry(void *parameter)
         _pirnt_log();
 
         rt_event_send(SendEvent, WATCHDOG_MAIN_CONTROL_EVENT);
-        rt_thread_delay(10);
+        rt_thread_delay(20);
     }
 }
 

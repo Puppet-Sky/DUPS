@@ -110,8 +110,12 @@ rt_err_t slot_read(void)
     for(int i = 0; i < MAX_SLOT_NUM; i++)
     {
         if((OutputSlot.OutputControl & (0x0001 << i)) == 0)      //根据控制位决定是否读取该槽数据
+        {
+            OutputSlot.Slot[i].Voltage = 0;
+            OutputSlot.Slot[i].Current = 0;
+            OutputSlot.Slot[i].SlotStatus = SLOT_STATUS_CLOSE;
             goto SLOT_UPDATE;
-
+        }
         Result = __slot_read_single(i);                         // 读取数据
 
         if(Result == RT_ERROR)                                  // 通讯出错的情况
@@ -208,7 +212,14 @@ Slot_Device_Init SlotDevice[] =
 
 void slot_init(void)
 {
+    Output_Slot_Data_t *SlotData = &get_data_center_info()->OutputSlotData;
+
     OutputSlot.OutputControl = 0xFFFF;
+
+    // 初始化对应的数据中心
+    SlotData->OutputChannelNums = MAX_SLOT_NUM;
+    SlotData->OutputControlFlag = OutputSlot.OutputControl;
+
     get_data_center_info()->OutputSlotData.OutputControlFlag = OutputSlot.OutputControl;
     for(int i = 0; i < MAX_SLOT_NUM; i++)
         slot_device_init(i, &SlotDevice[i].IICx, SlotDevice[i].ControlPin);

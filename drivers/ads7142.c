@@ -203,13 +203,6 @@ uint8_t ads7142_sample(i2c_struct_t port, uint16_t *Voltage, uint16_t *Current)
     *Current = ch1_convert;
 
     return SUCCESS;
-
-
-    //LOG_D("ads_port%d_Voltage = %u mV\r\n",port, Voltage_calculate(ch0_convert, ACC_Count));
-    //LOG_D("ads_Voltage1 = %d mV\r\n",Voltage_calculate1(ch0_convert));
-
-    //LOG_D("ads_port%d_Current = %d mA\r\n",port,Current_calculate(ch1_convert, ACC_Count));
-
 }
 
 uint16_t Voltage_calculate(uint16_t data, uint8_t count)
@@ -217,10 +210,11 @@ uint16_t Voltage_calculate(uint16_t data, uint8_t count)
     uint16_t V;
     float Vx;
 
-    Vx = data/count*3300/4096;
-    V = (uint16_t)(Vx*21);
-
-    return V;
+//    Vx = data/count*3300/4096;
+//    V = (uint16_t)(Vx*21);
+//
+//    return V;
+    return data;
 }
 
 
@@ -229,10 +223,11 @@ uint16_t Current_calculate(uint16_t data,uint8_t count)
     uint16_t I;
     float Ix;
 
-    Ix = data/count*3300/4096;
-    I = (uint16_t)(Ix/0.2);
-
-    return I;
+//    Ix = data/count*3300/4096;
+//    I = (uint16_t)(Ix/0.2);
+//
+//    return I;
+    return data;
 }
 
 

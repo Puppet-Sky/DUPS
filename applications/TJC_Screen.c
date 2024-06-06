@@ -22,12 +22,17 @@
 typedef enum
 {
     LCD_BATTERY_INFO_PAGE = 0x00,
+    LCD_MENU_PAGE,
     LCD_BATTERY_SINGLE_INFO_PAGE,
     LCD_ALARM_INFO_PAGE1,
     LCD_ALARM_INFO_PAGE2,
     LCD_ALARM_INFO_PAGE3,
-    LCD_OUTPUT_CONTROL_PAGE,
-    LCD_MENU_PAGE,
+    LCD_ALARM_INFO_PAGE4,
+    LCD_SLOT_DATA_PAGE,
+    LCD_SLOT_CONTROL_PAGE,
+    LCD_AC_OUTPUT_DATA_PAGE,
+    LCD_AC_OUTPUT_CONTROL_PAGE,
+    LCD_DEVICE_INFO_PAGE,
     LCD_OUTPUT_INFO_PAGE,
     LCD_CALIBRATION_PAGE,
     LCD_VOLTAGE_CALIBRATE_PAGE,
@@ -48,6 +53,7 @@ typedef struct
     void (* del_key)(void *parameter);
     void (* s1_key)(void *parameter);
     void (* s2_key)(void *parameter);
+    void (* timeout)(void *parameter);
 
     uint8_t LCDCurrentPage;        //LCD 当前页面
     uint8_t LCDPageSwitchFlag;     //是否进行切换操作
@@ -55,9 +61,17 @@ typedef struct
     uint32_t AbnormalFlag;          // 上一次报警标志位
     uint32_t LCDPageFlag;           //LCD中用于保存页面的一些标志位，用位表示，由各页面指定
 
+    rt_tick_t   UpdateTick;         // 用于更新的Tick
+    rt_tick_t   TimeoutTick;        // 超时时间，每次进入页面或者页面有操作时，更新此时间戳
+    uint32_t LCDGloablFlag;         // LCD全局标志
+
     uint8_t BatteryNum;             // 当前显示中电池节数
 
 }LCD_Device_t;
+
+#define LCD_BURST_EVENT_DISABLE_FLAG     (0x0001 << 0)
+
+#define IS_ENABLE_BURST_EVENT(x)       ((x & LCD_BURST_EVENT_DISABLE_FLAG) ? DISABLE : ENABLE)
 
 LCD_Device_t LCDDevice;
 
@@ -146,13 +160,15 @@ rt_err_t lcd_send_buff(void *buff, uint16_t length)
 #define BATTERY_SINGLE_INFO_PAGE_I  "page2"
 #define ALARM_INFO_PAGE1_I          "page3"
 #define ALARM_INFO_PAGE2_I          "page4"
-#define OUTPUT_CONTROL_PAGE_I       "page5"
-#define OUTPUT_INFO_PAGE            "page6"
-#define CALIBRATION_PAGE_I          "page7"
+#define ALARM_INFO_PAGE3_I          "page5"
+#define ALARM_INFO_PAGE4_I          "page6"
+#define SLOT_CONTROL_PAGE_I         "page7"
+#define AC_OUTPUT_CONTROL_PAGE_I    "page8"
+#define DEVICE_INFO_PAGE_I          "page9"
 
 #define VOLTAGE_CALIBRATE_PAGE_I    "page10"
 #define CURRENT_CALIBRATE_PAGE_I    "page11"
-#define ALARM_INFO_PAGE3_I          "page12"
+
 
 //页面类型枚举 用于切换页面时，对按键功能重定向
 
@@ -207,19 +223,16 @@ void _battery_info_page_update_data(void *parameter)
 {
     char SendBuff[30] = {0};
     uint16_t UpdateData[10] = {0};
-
-    Device_Saving_Parameter_t AddrData = get_data_center_info()->DeviceParameter;
-    Power_Board_Data_t PowerData = get_data_center_info()->PowerBoardData;
     BMS_Data_t  BMSData = get_data_center_info()->BMSData;
 
 //    UpdateData[0] = PowerData.DeviceStatus;
     UpdateData[1] = BMSData.bat_capiaity;
     UpdateData[2] = BMSData.bat_voltage_total;
-    UpdateData[3] = PowerData.ChargingCurrent;
-    UpdateData[4] = PowerData.DischargingCurrent;
-    UpdateData[5] = AddrData.DeviceNumber;
-    UpdateData[6] = AddrData.GatewayAddress;
-//    UpdateData[7] = AddrData.ACOutputVoltage/100;
+    UpdateData[3] = BMSData.bat_charge_current;
+    UpdateData[4] = BMSData.bat_discharge_current;
+    UpdateData[5] = BMSData.insulation_resistance_Rp;
+    UpdateData[6] = BMSData.insulation_resistance_Rn;
+//    UpdateData[7] = ACData.;
 //    UpdateData[8] = ScreenData.ACOutputCurrent;
 //    UpdateData[9] = ScreenData.ACLoardPower;
 
@@ -235,7 +248,7 @@ void _battery_info_page_update_data(void *parameter)
 /**********************MENU 界面********************************************/
 #define MENU_PAGE_BUTTON_SWITCH     "click bt%d,1"          //切换按键状态
 
-#define MAX_MENU_BUTTON_NUM      5                               //当前菜单界面一共五个选项
+#define MAX_MENU_BUTTON_NUM      6                               //当前菜单界面一共五个选项
 uint8_t MenuButtonID = 0;
 
 void _menu_page_show_backgroud(void *parameter)
@@ -283,7 +296,7 @@ void _menu_page_del_key(void *parameter)
 void _menu_page_s1_key(void *parametr)
 {
     LCDPage_e MenuItem[MAX_MENU_BUTTON_NUM] = {LCD_BATTERY_INFO_PAGE, LCD_BATTERY_SINGLE_INFO_PAGE,\
-                                          LCD_ALARM_INFO_PAGE1, LCD_OUTPUT_CONTROL_PAGE, LCD_CALIBRATION_PAGE};
+                                          LCD_ALARM_INFO_PAGE1, LCD_SLOT_CONTROL_PAGE, LCD_AC_OUTPUT_CONTROL_PAGE, LCD_DEVICE_INFO_PAGE};
 
     lcd_page_switch(MenuItem[MenuButtonID]);
 }
@@ -427,14 +440,23 @@ void _alarm_info_page2_show_background(void *parameter)
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 }
 
-//void _alarm_info_page3_show_background(void *parameter)
-//{
-//    char SendBuff[20] = {0};
-//
-//    rt_sprintf(SendBuff, "page %s", ALARM_INFO_PAGE3_I);
-//
-//    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
-//}
+void _alarm_info_page3_show_background(void *parameter)
+{
+    char SendBuff[20] = {0};
+
+    rt_sprintf(SendBuff, "page %s", ALARM_INFO_PAGE3_I);
+
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _alarm_info_page4_show_background(void *parameter)
+{
+    char SendBuff[20] = {0};
+
+    rt_sprintf(SendBuff, "page %s", ALARM_INFO_PAGE4_I);
+
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
 
 #define IS_BIT_SET(x, flag)     ((x & (0x0001 << flag)) ? SET : RESET)
 void _alarm_info_page1_update_data(void *paramter)
@@ -466,9 +488,30 @@ void _alarm_info_page1_update_data(void *paramter)
 void _alarm_info_page2_update_data(void *paramter)
 {
     char SendBuff[40] = {0};
+    uint32_t AlarmFlag = LCDDevice.AbnormalFlag;
+
+    if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET)
+    {
+        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 1, 1);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+    else {
+        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 1, 0);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+
+    if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET)
+        LCDDevice.timeout = RT_NULL;
+    else
+        LCDDevice.timeout = __jump_battery_info_page;
+}
+
+void _alarm_info_page3_update_data(void *paramter)
+{
+    char SendBuff[40] = {0};
     uint8_t BatteryNum = get_data_center_info()->BMSData.bat_num;
     uint16_t TempLine = get_data_center_info()->BMSData.temp_line_open1;
-    uint16_t VolatgeLine = get_data_center_info()->BMSData.bat_line_open1;
+    uint16_t TempLine2 = get_data_center_info()->BMSData.temp_line_open2;
 
     //电压开路报警  温度开路报警
     for(int i = 0; i < BatteryNum; i++)
@@ -480,7 +523,33 @@ void _alarm_info_page2_update_data(void *paramter)
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
 
-        if(VolatgeLine & (1 << i))
+        if(TempLine2 & (1 << i))
+            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 1);
+        else
+            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 0);
+
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+}
+
+void _alarm_info_page4_update_data(void *paramter)
+{
+    char SendBuff[40] = {0};
+    uint8_t BatteryNum = get_data_center_info()->BMSData.bat_num;
+    uint16_t VoltageLine = get_data_center_info()->BMSData.bat_line_open1;
+    uint16_t VoltageLine2 = get_data_center_info()->BMSData.bat_line_open2;
+
+    //电压开路报警  温度开路报警
+    for(int i = 0; i < BatteryNum; i++)
+    {
+        if(VoltageLine & (0x01 << i))
+            rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 1);
+        else
+            rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 0);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+
+        if(VoltageLine2 & (1 << i))
             rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 1);
         else
             rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 0);
@@ -491,235 +560,342 @@ void _alarm_info_page2_update_data(void *paramter)
 
 void _alarm_info_page1_del_key(void *parameter)
 {
+    lcd_page_switch(LCD_ALARM_INFO_PAGE4);
+}
+
+void _alarm_info_page1_add_key(void *parameter)
+{
     lcd_page_switch(LCD_ALARM_INFO_PAGE2);
 }
 
-void _alarm_info_page2_add_key(void *parameter)
+void _alarm_info_page2_del_key(void *parameter)
 {
     lcd_page_switch(LCD_ALARM_INFO_PAGE1);
 }
 
-/**********************校准设置选择 界面********************************************/
-#define CALIBRATION_PAGE_BUTTON_SWITCH     "click bt%d,1"          //切换按键状态
-
-#define MAX_CALIBRATION_BUTTON_NUM      3                               //当前界面一共两个个选项
-#define VOLTAGE_CALIBRATION_PAGE_ACTIVE_FLAG       (0x0001 << 0)          //激活采样数据的功能，由S1触发，
-                                                                          //触发后，禁止所有的按键操作
-#define VOLTAGE_CALIBRATION_PAGE_RUNNING_FLAG      (0x0001 << 1)          //启动页面采集进度，并采集数据
-#define VOLTAGE_CALUBRATION_PAGE_COMPLETE_FLAG     (0x0001 << 2)          //数据采集完成标志，进度显示完成
-uint8_t CalibrationButtonID = 0;
-
-void __set_calibration_key_function(void);
-rt_err_t __current_zero_button_function(void);
-rt_err_t __exit_button_function(void);
-rt_err_t __complete_button_function(void);
-
-/* 按钮回调函数 */
-typedef rt_err_t (*button_callback_func)(void);
-button_callback_func CalibrationCallback[MAX_CALIBRATION_BUTTON_NUM] = {
-        __exit_button_function,
-        __complete_button_function,
-        __current_zero_button_function
-};
-
-void _calibration_page_show_background(void *parameter)
+void _alarm_info_page2_add_key(void *parameter)
 {
-    char SendBuff[20] = {0};
-
-    rt_sprintf(SendBuff, "page %s", CALIBRATION_PAGE_I);
-
-    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
-
-    CalibrationButtonID = 2;
-
-    rt_sprintf(SendBuff, "bt%d.val=1", CalibrationButtonID);
-    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
-
+    lcd_page_switch(LCD_ALARM_INFO_PAGE3);
 }
 
-void _calibration_page_update_data(void *parameter)
+void _alarm_info_page3_del_key(void *parameter)
 {
-    if(LCDDevice.LCDPageFlag & VOLTAGE_CALIBRATION_PAGE_ACTIVE_FLAG)
-    {
-        //标志位设置
-        LCDDevice.LCDPageFlag ^= VOLTAGE_CALIBRATION_PAGE_ACTIVE_FLAG;
-        LCDDevice.LCDPageFlag |= VOLTAGE_CALIBRATION_PAGE_RUNNING_FLAG;
-
-        LCDDevice.LCDUpdateInteval = 50;
-    }
-
-    if(LCDDevice.LCDPageFlag & VOLTAGE_CALIBRATION_PAGE_RUNNING_FLAG)
-    {
-        button_callback_func __callback_func = CalibrationCallback[CalibrationButtonID];
-
-        // 当校准完成后，释放按键控制，同时清除标志位
-        if(__callback_func() == RT_EOK)
-        {
-            LCDDevice.LCDPageFlag ^= VOLTAGE_CALIBRATION_PAGE_RUNNING_FLAG;
-        }
-    }
+    lcd_page_switch(LCD_ALARM_INFO_PAGE2);
 }
 
-void _calibration_page_add_key(void *parameter)
+void _alarm_info_page3_add_key(void *parameter)
 {
-    char SendBuff[20] = {0};
-
-    //add 键按下，将当前按键切换一下状态，再对下一个按键进行一次切换
-    rt_sprintf(SendBuff, MENU_PAGE_BUTTON_SWITCH, CalibrationButtonID);
-    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
-
-    CalibrationButtonID = (CalibrationButtonID + 1)%MAX_CALIBRATION_BUTTON_NUM;
-
-    rt_sprintf(SendBuff, CALIBRATION_PAGE_BUTTON_SWITCH, CalibrationButtonID);
-    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    lcd_page_switch(LCD_ALARM_INFO_PAGE4);
 }
 
-void _calibration_page_del_key(void *parameter)
+void _alarm_info_page4_del_key(void *parameter)
 {
-    char SendBuff[20] = {0};
-
-    //add 键按下，将当前按键切换一下状态，再对上一个按键进行一次切换
-    rt_sprintf(SendBuff, CALIBRATION_PAGE_BUTTON_SWITCH, CalibrationButtonID);
-    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
-
-    CalibrationButtonID = (CalibrationButtonID - 1 + MAX_CALIBRATION_BUTTON_NUM)%MAX_CALIBRATION_BUTTON_NUM;
-
-    rt_sprintf(SendBuff, CALIBRATION_PAGE_BUTTON_SWITCH, CalibrationButtonID);
-    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    lcd_page_switch(LCD_ALARM_INFO_PAGE3);
 }
 
-void _calibration_page_s1_key(void *parametr)
+void _alarm_info_page4_add_key(void *parameter)
 {
-    //置位标志位
-    LCDDevice.LCDPageFlag |= VOLTAGE_CALIBRATION_PAGE_ACTIVE_FLAG;
-
-    //禁止各按键功能, 除了S2的退出键
-    __init_lcd_key_function();
-
-    LCDDevice.update_page = _calibration_page_update_data;
+    lcd_page_switch(LCD_ALARM_INFO_PAGE1);
 }
-
-//设置校准页面按键功能
-void __set_calibration_key_function(void)
-{
-    LCDDevice.show_background = _calibration_page_show_background;
-    LCDDevice.update_page = _calibration_page_update_data;
-    LCDDevice.function_key = __jump_menu_page;
-    LCDDevice.add_key = _calibration_page_add_key;
-    LCDDevice.del_key = _calibration_page_del_key;
-    LCDDevice.s1_key = _calibration_page_s1_key;
-    LCDDevice.s2_key = __jump_battery_info_page;
-}
-
-/* 零点校准按钮按下回调函数 */
-#define CALIBRATION_TEMP_NUMS        20
-uint16_t CalibrationTempBuff[CALIBRATION_TEMP_NUMS] = {0};      //缓冲数组
-uint16_t CalibrationSampleBuff[4] = {0};    //结果保存数组
-rt_err_t __current_zero_button_function(void)
-{
-    static rt_tick_t Tick = 0;              // 按照一定时间间隔
-    static int       Count = 0;             // 计数
-
-    // 53ms采集一次
-    if(rt_tick_get() - Tick < 53)
-        return RT_EBUSY;
-
-    // 获取到当前的采样值
-    if(Count < CALIBRATION_TEMP_NUMS)
-    {
-        CalibrationTempBuff[Count++] = get_data_center_info()->RunningParameter.CurrentSampleValue;
-        return RT_EBUSY;
-    }
-
-    // 采集完成
-    bubble_sortArray(CalibrationTempBuff, CALIBRATION_TEMP_NUMS);
-    Power_Board_Parameter_t *Setting = &get_data_center_info()->DeviceParameter.PowerBoardSetting;
-
-    // 更新数值
-    Setting->ChargingFitting.ZeroDrift = CalibrationTempBuff[0];
-    Setting->DisChargingFitting.ZeroDrift = CalibrationTempBuff[CALIBRATION_TEMP_NUMS - 1];
-    save_device_parameter();
-
-    LOG_D("ChargingFitting ZeroDrift: %d", Setting->ChargingFitting.ZeroDrift);
-    LOG_D("DisChargingFitting ZeroDrift %d", Setting->DisChargingFitting.ZeroDrift);
-
-    Count = 0;
-
-    //恢复按键功能
-    __set_calibration_key_function();
-
-    return RT_EOK;
-}
-
-rt_err_t __exit_button_function(void)
-{
-    lcd_page_switch(LCD_BATTERY_INFO_PAGE);
-    return RT_EOK;
-}
-
-rt_err_t __complete_button_function(void)
-{
-    lcd_page_switch(LCD_MENU_PAGE);
-    return RT_EOK;
-}
-
-
 
 
 /*********************安全栅输出显示界面***************************/
-#define OUTPUT_INFO_PAGE_VOLTAGE_UPDATE         "v%d.txt=\"%d.%03d\""
-#define OUTPUT_INFO_PAGE_CURRENT_UPDATE         "c%d.txt=\"%d\""
-#define OUTPUT_INFO_PAGE_VOLTAGE_ERROR          "v%d.txt=\"%s\""
-#define OUTPUT_INFO_PAGE_CURRENT_ERROR          "c%d.txt=\"%s\""
+#define SLOT_INFO_PAGE_STATE_UPDATE           "sw%d.val=%d"
+#define SLOT_INFO_PAGE_VOLTAGE_UPDATE         "tv%d.val=%d"
+#define SLOT_INFO_PAGE_CURRENT_UPDATE         "tc%d.val=%d"
+#define SLOT_INFO_PAGE_SET_TXT_COLOR          "t%d.pco=%d"
 
-void _output_slot_info_page_show_backgroud(void *parameter)
+#define TXT_GREEN       0x07E0
+#define TXT_WHITE       0xFFFF
+#define TXT_BLACK       0x0000
+
+uint8_t SelectChannel = 0;
+
+
+void _slot_control_info_page_show_backgroud(void *parameter)
 {
     char SendBuff[20] = {0};
 
-    rt_sprintf(SendBuff, "page %s", OUTPUT_INFO_PAGE);
+    rt_sprintf(SendBuff, "page %s", SLOT_CONTROL_PAGE_I);
 
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    SelectChannel = 5;
 }
 
-void _output_slot_info_page_update_data(void *parameter)
+void _slot_control_info_page_update_data(void *parameter)
 {
     char SendBuff1[30] = {0};
-    char SendBuff2[30] = {0};
     SingleSlotData_t *DisplayData = get_data_center_info()->OutputSlotData.SingleData;
+    uint8_t ControlFlag = (uint8_t)get_data_center_info()->OutputSlotData.OutputControlFlag;
+    uint8_t OutputChannels = get_data_center_info()->OutputSlotData.OutputChannelNums;
 
-    for(int i = 0; i < MAX_OUTPUT_CHANNEL; i++)
+    for(int i = 0; i < OutputChannels; i++)
     {
-        switch(DisplayData[i].Status)
-        {
-            case SLOT_STATUS_INIT:
-            case SLOT_STATUS_NORMAL:
-                rt_sprintf(SendBuff1, OUTPUT_INFO_PAGE_VOLTAGE_UPDATE, i, DisplayData[i].Voltage/1000, DisplayData[i].Voltage%1000);
-                rt_sprintf(SendBuff2, OUTPUT_INFO_PAGE_CURRENT_UPDATE, i, DisplayData[i].Current);
-                break;
-
-            case SLOT_STATUS_CLOSE:
-                rt_sprintf(SendBuff1, OUTPUT_INFO_PAGE_VOLTAGE_ERROR, i, "CLOSE");
-                rt_sprintf(SendBuff2, OUTPUT_INFO_PAGE_CURRENT_ERROR, i, "CLOSE");
-                break;
-
-            case SLOT_STATUS_ERROR:
-                rt_sprintf(SendBuff1, OUTPUT_INFO_PAGE_VOLTAGE_ERROR, i, "!ERROR");
-                rt_sprintf(SendBuff2, OUTPUT_INFO_PAGE_CURRENT_ERROR, i, "!ERROR");
-                break;
-            default:
-                break;
-        }
+        // 更新控制显示
+        if(ControlFlag & (0x0001 << i))
+            rt_sprintf(SendBuff1, SLOT_INFO_PAGE_STATE_UPDATE, i, 1);
+        else
+            rt_sprintf(SendBuff1, SLOT_INFO_PAGE_STATE_UPDATE, i, 0);
 
         lcd_send_buff(SendBuff1, rt_strlen(SendBuff1));
-        lcd_send_buff(SendBuff2, rt_strlen(SendBuff2));
+
+        // 显示电压
+        rt_sprintf(SendBuff1, SLOT_INFO_PAGE_VOLTAGE_UPDATE, i, DisplayData[i].Voltage);
+        lcd_send_buff(SendBuff1, rt_strlen(SendBuff1));
+
+        // 显示电流
+        rt_sprintf(SendBuff1, SLOT_INFO_PAGE_CURRENT_UPDATE, i, DisplayData[i].Current);
+        lcd_send_buff(SendBuff1, rt_strlen(SendBuff1));
     }
 
 }
 
-void _output_slot_info_page_s1_key(void *parameter)
+void _slot_control_info_page_add_key(void *parameter)
 {
-    lcd_page_switch(LCD_BATTERY_INFO_PAGE);
+    char SendBuff[30];
+
+    if(SelectChannel <= 3)
+    {
+        rt_sprintf(SendBuff, SLOT_INFO_PAGE_SET_TXT_COLOR, SelectChannel, TXT_BLACK);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+
+    SelectChannel = (SelectChannel >= 3) ? 0 : SelectChannel + 1;
+    rt_sprintf(SendBuff, SLOT_INFO_PAGE_SET_TXT_COLOR, SelectChannel, TXT_GREEN);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 }
+
+void _slot_control_info_page_del_key(void *parameter)
+{
+    char SendBuff[30];
+
+    if(SelectChannel <= 3)
+    {
+        rt_sprintf(SendBuff, SLOT_INFO_PAGE_SET_TXT_COLOR, SelectChannel, TXT_BLACK);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+
+    SelectChannel = (SelectChannel == 0) ? 3 : SelectChannel - 1;
+    rt_sprintf(SendBuff, SLOT_INFO_PAGE_SET_TXT_COLOR, SelectChannel, TXT_GREEN);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _slot_control_info_page_s1_key(void *parameter)
+{
+    uint16_t ControlFlag = get_data_center_info()->OutputSlotData.OutputControlFlag;
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 状态切换
+    ControlFlag ^= (0x0001 << SelectChannel);
+
+    get_data_center_info()->OutputSlotData.ManualControlFlag = ControlFlag;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+}
+
+/*****************************************************************/
+#define AC_CHANNEL_NUM_NUM              "t%d.txt=\"%d\""
+#define AC_CHANNEL_NUM_CHAR             "t%d.txt=\"未启用\""
+#define AC_CHANNEL_SWITCH               "sw%d.val=%d"
+#define AC_CHANNEL_VOLTAGE              "tv%d.val=%d"
+#define AC_CHANNEL_CURRENT              "tc%d.val=%d"
+#define AC_CHANNEL_TEMP                 "tt%d.val=%d"
+#define AC_CHANNEL_SET_TXT_COLOR        "t%d.pco=%d"
+
+uint8_t ACChannelNums = 0;
+
+void _ac_output_info_page_show_backgroud(void *parameter)
+{
+    char SendBuff[20] = {0};
+
+    rt_sprintf(SendBuff, "page %s", AC_OUTPUT_CONTROL_PAGE_I);
+
+    // 初始化
+    ACChannelNums = 0;
+
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _show_ac_output_page1(void)
+{
+    char SendBuff[20] = {0};
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+    uint8_t ChannelNums = 0;
+    uint8_t ControlFlag = ACData->OutputControlFlag;
+
+    // 超过4路，一页只显示4路
+    if(ACData->OutputMaxChannelNums >= 4)
+    {
+        ChannelNums = 4;
+    }
+
+    for(int i = 0; i < ChannelNums; i++)
+    {
+        // 填充序号
+        rt_sprintf(SendBuff, AC_CHANNEL_NUM_NUM, i, i+1);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新开关状态
+        if(ControlFlag & (0x0001 << i))
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 1);
+        else
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 0);
+
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新电压信息
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, i, ACData->OutputChannel[i].ACVoltage);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新电流信息
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, i, ACData->OutputChannel[i].ACCurrent);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+
+    // 数量小于
+    if(ChannelNums < 4)
+    {
+        for(int i = ChannelNums; i < 4; i++)
+        {
+            rt_sprintf(SendBuff, AC_CHANNEL_NUM_CHAR);
+            lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+        }
+    }
+}
+
+void _show_ac_output_page2(void)
+{
+    char SendBuff[20] = {0};
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+    uint8_t ChannelNums = 0;
+    uint8_t ControlFlag = ACData->OutputControlFlag;
+
+    for(int i = 4; i < ChannelNums; i++)
+    {
+        // 填充序号
+        rt_sprintf(SendBuff, AC_CHANNEL_NUM_NUM, (i%4), i+1);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新开关状态
+        if(ControlFlag & (0x0001 << i))
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, (i%4), 1);
+        else
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, (i%4), 0);
+
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新电压信息
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, (i%4), ACData->OutputChannel[i].ACVoltage);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新电流信息
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, (i%4), ACData->OutputChannel[i].ACCurrent);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+}
+
+void _ac_output_info_page_update_data(void *parameter)
+{
+    switch(ACChannelNums)
+    {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            _show_ac_output_page1();
+            break;
+
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+            _show_ac_output_page2();
+            break;
+    }
+}
+
+void _ac_output_info_page_add_key(void *parameter)
+{
+    char SendBuff[30];
+
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_BLACK);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    ACChannelNums = (ACChannelNums + 1) % 8;
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_GREEN);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _ac_output_info_page_del_key(void *parameter)
+{
+    char SendBuff[30];
+
+
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_BLACK);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    ACChannelNums = (ACChannelNums + 7)%8;
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_GREEN);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _ac_output_info_page_s1_key(void *parameter)
+{
+    uint16_t ControlFlag = get_data_center_info()->ACData.OutputControlFlag;
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 状态切换
+    ControlFlag ^= (0x0001 << ACChannelNums);
+
+    get_data_center_info()->ACData.OutputControlFlag = ControlFlag;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_AC_OUTPUT_CONTROL);
+
+}
+
+/*****************************************************************/
+
+#define DEVICE_INFO_SHOW        "x%d.txt=\"%d\""
+#define DEVICE_VERSION_SHOW     "x%d.txt=\"%d.%02d\""
+void _device_info_page_show_backgroud(void *parameter)
+{
+    int i = 0;
+    char SendBuff[30] = { 0 };
+    uint32_t TempArray[6] = {0};
+    Device_Saving_Parameter_t Temp = get_data_center_info()->DeviceParameter;
+
+    LCDDevice.LCDUpdateInteval = 100;
+
+    TempArray[0] = Temp.DeviceNumber;
+    TempArray[1] = Temp.GatewayAddress;
+    TempArray[2] = Temp.GatewayBaudrate;
+    TempArray[4] = get_data_center_info()->RunningParameter.BoardSoftwareVersion;
+    TempArray[5] = get_data_center_info()->RunningParameter.BMSSoftware;
+
+    rt_sprintf(SendBuff, "page %s", DEVICE_INFO_PAGE_I);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    for(i = 0; i < 3; i++)
+    {
+        rt_sprintf(SendBuff, DEVICE_INFO_SHOW, i, TempArray[i]);
+        lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    }
+
+    for(i = 4; i < 6; i++)
+    {
+        rt_sprintf(SendBuff, DEVICE_VERSION_SHOW, i, TempArray[i]/100, TempArray[i]%100);
+        lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    }
+
+    // 防止测试过程中，突发报警将显示屏切换过去
+    SET_BIT(LCDDevice.LCDGloablFlag, LCD_BURST_EVENT_DISABLE_FLAG);
+}
+
+
 /*****************************************************************/
 void __lcd_nop_page(void *parameter)
 {
@@ -749,7 +925,7 @@ void _output_control_page_show_background(void *parameter)
     char SendBuff[20] = {0};
     PowerSwitch = 0;
 
-    rt_sprintf(SendBuff, "page %s", OUTPUT_CONTROL_PAGE_I);
+    rt_sprintf(SendBuff, "page %s", SLOT_CONTROL_PAGE_I);
 
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
@@ -858,26 +1034,37 @@ void __update_title_info(void)
 //处理界面显示刷新
 void __update_handle(void)
 {
-    static rt_tick_t LCDUpdateTick = 0;
     if(LCDDevice.LCDPageSwitchFlag)
     {
+        // 清空禁止突发跳转标志
+        CLEAR_BIT(LCDDevice.LCDGloablFlag, LCD_BURST_EVENT_DISABLE_FLAG);
+
         if(LCDDevice.show_background != RT_NULL)
             LCDDevice.show_background(&LCDDevice);
 
         //更新后，强制刷新界面
-        LCDUpdateTick = 0;
+        LCDDevice.UpdateTick = 0;
         LCDDevice.LCDPageSwitchFlag = RT_FALSE;
+
+        LCDDevice.TimeoutTick = rt_tick_get();
     }
 
     //定时刷新界面
-    if(rt_tick_get() - LCDUpdateTick > LCDDevice.LCDUpdateInteval)
+    if(rt_tick_get() - LCDDevice.UpdateTick > LCDDevice.LCDUpdateInteval)
     {
         __update_title_info();
 
         if(LCDDevice.update_page != RT_NULL)
             LCDDevice.update_page(&LCDDevice);
 
-        LCDUpdateTick = rt_tick_get();
+        LCDDevice.UpdateTick = rt_tick_get();
+    }
+
+    // 执行页面超时函数
+    if(rt_tick_get() - LCDDevice.TimeoutTick > 30000)
+    {
+        if(LCDDevice.timeout != RT_NULL)
+            LCDDevice.timeout(RT_NULL);
     }
 }
 
@@ -891,6 +1078,8 @@ void __key_event_handle(void)
     if(rt_event_recv(ReEvent, REMOTE_KEY_ALL_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR,
             RT_WAITING_NO, &ReceiveEvent) == RT_EOK)
     {
+        LCDDevice.TimeoutTick = rt_tick_get();
+
         if(ReceiveEvent & REMOTE_KEY_FUNC_EVENT)
         {
             LOG_D("FUNC KEY Pressed\n.");
@@ -937,6 +1126,9 @@ void __burst_event_handle(void)
     // 检测是否新的标志位置高了 触发突发切换
     if((CurrentFlag ^ TempFlag) & (~CurrentFlag))
     {
+        if(IS_ENABLE_BURST_EVENT(LCDDevice.LCDGloablFlag) == DISABLE)
+            return;
+
         // 开路报警
         if((TempFlag & (0x0001 << ALARM_BMS_TEMP_OPEN_CIRCUIT)) || (TempFlag & (0x0001 << ALARM_BMS_VOLTAGE_OPEN_CIRCUIT)))
             lcd_page_switch(LCD_ALARM_INFO_PAGE2);
@@ -957,6 +1149,7 @@ void __init_lcd_key_function(void)
     LCDDevice.show_background = __lcd_nop_page;
     LCDDevice.s1_key = __lcd_nop_page;
     LCDDevice.s2_key = __jump_battery_info_page;
+    LCDDevice.timeout = __jump_battery_info_page;
 }
 
 
@@ -970,6 +1163,7 @@ void lcd_page_switch(LCDPage_e Page)
     LCDDevice.show_background = __lcd_nop_page;
     LCDDevice.s1_key = __lcd_nop_page;
     LCDDevice.s2_key = __jump_battery_info_page;
+    LCDDevice.timeout = __jump_battery_info_page;
     switch(Page)
     {
         case LCD_BATTERY_INFO_PAGE:
@@ -977,6 +1171,7 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.update_page = _battery_info_page_update_data;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s1_key = _battery_info_page_s1_key;
+            LCDDevice.timeout = __lcd_nop_page;
             break;
         case LCD_MENU_PAGE:
             LCDDevice.add_key = _menu_page_add_key;
@@ -998,6 +1193,7 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.show_background = _alarm_info_page1_show_background;
             LCDDevice.update_page = _alarm_info_page1_update_data;
             LCDDevice.del_key = _alarm_info_page1_del_key;
+            LCDDevice.add_key = _alarm_info_page1_add_key;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s2_key = __jump_battery_info_page;
             break;
@@ -1005,32 +1201,49 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.show_background = _alarm_info_page2_show_background;
             LCDDevice.update_page = _alarm_info_page2_update_data;
             LCDDevice.add_key = _alarm_info_page2_add_key;
+            LCDDevice.del_key = _alarm_info_page2_del_key;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s2_key = __jump_battery_info_page;
             break;
-        case LCD_OUTPUT_CONTROL_PAGE:
-            LCDDevice.show_background = _output_control_page_show_background;
-            LCDDevice.update_page = _output_control_page_update_data;
-            LCDDevice.add_key = _output_control_page_add_key;
-            LCDDevice.del_key = _output_control_page_del_key;
-            LCDDevice.s1_key = _output_control_page_s1_key;
+        case LCD_ALARM_INFO_PAGE3:
+            LCDDevice.show_background = _alarm_info_page3_show_background;
+            LCDDevice.update_page = _alarm_info_page3_update_data;
+            LCDDevice.del_key = _alarm_info_page3_del_key;
+            LCDDevice.add_key = _alarm_info_page3_add_key;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s2_key = __jump_battery_info_page;
-            break;
-        case LCD_OUTPUT_INFO_PAGE:
-            LCDDevice.show_background = _output_slot_info_page_show_backgroud;
-            LCDDevice.update_page = _output_slot_info_page_update_data;
-            LCDDevice.s1_key = _output_slot_info_page_s1_key;
             break;
 
-        case LCD_CALIBRATION_PAGE:
-            LCDDevice.show_background = _calibration_page_show_background;
-            LCDDevice.update_page = _calibration_page_update_data;
-            LCDDevice.add_key = _calibration_page_add_key;
-            LCDDevice.del_key = _calibration_page_del_key;
-            LCDDevice.s1_key = _calibration_page_s1_key;
+        case LCD_ALARM_INFO_PAGE4:
+            LCDDevice.show_background = _alarm_info_page4_show_background;
+            LCDDevice.update_page = _alarm_info_page4_update_data;
+            LCDDevice.del_key = _alarm_info_page4_del_key;
+            LCDDevice.add_key = _alarm_info_page4_add_key;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s2_key = __jump_battery_info_page;
+            break;
+
+        case LCD_SLOT_DATA_PAGE:
+        case LCD_SLOT_CONTROL_PAGE:
+            LCDDevice.show_background = _slot_control_info_page_show_backgroud;
+            LCDDevice.update_page = _slot_control_info_page_update_data;
+            LCDDevice.add_key = _slot_control_info_page_add_key;
+            LCDDevice.del_key = _slot_control_info_page_del_key;
+            LCDDevice.s1_key = _slot_control_info_page_s1_key;
+            break;
+
+        case LCD_AC_OUTPUT_DATA_PAGE:
+        case LCD_AC_OUTPUT_CONTROL_PAGE:
+            LCDDevice.show_background = _ac_output_info_page_show_backgroud;
+            LCDDevice.update_page = _ac_output_info_page_update_data;
+            LCDDevice.add_key = _ac_output_info_page_add_key;
+            LCDDevice.del_key = _ac_output_info_page_del_key;
+            LCDDevice.s1_key = _ac_output_info_page_s1_key;
+            break;
+
+        case LCD_DEVICE_INFO_PAGE:
+            break;
+
         default:
 
             break;
@@ -1053,7 +1266,7 @@ void LCD_thread_entery(void *parameter)
         __key_event_handle();
 
         rt_event_send(SendEvent, WATCHDOG_SCREEN_EVENT);
-        rt_thread_delay(10);
+        rt_thread_delay(20);
     }
 }
 

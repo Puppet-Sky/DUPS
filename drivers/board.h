@@ -71,8 +71,8 @@ extern "C"
 #define BSP_UART2_BAUDRATE      115200
 
 #define BSP_USING_UART3
-#define BSP_UART3_TX_PIN       "PB10"
-#define BSP_UART3_RX_PIN       "PB11"
+#define BSP_UART3_TX_PIN       "PD8"
+#define BSP_UART3_RX_PIN       "PD9"
 #define BSP_UART3_BARDRATE      115200
 
 #define BSP_USING_UART4  //需要Remap
@@ -113,14 +113,13 @@ extern "C"
 #define SDA2        "PB1"
 #define SCL2        "PB2"
 
-#define CTRL3       "PA4"  // ADS7142 I2C 功能引脚
-#define SDA3        "PA5"
-#define SCL3        "PA6"
+#define CTRL3       "PA7"   // ADS7142 I2C 功能引脚
+#define SDA3        "PC4"
+#define SCL3        "PC5"
 
-#define CTRL4       "PA7"   // ADS7142 I2C 功能引脚
-#define SDA4        "PC4"
-#define SCL4        "PC5"
-
+#define CTRL4       "PA4"  // ADS7142 I2C 功能引脚
+#define SDA4        "PA5"
+#define SCL4        "PA6"
 
 /*----------------- 其他功能引脚定义 ---------------------*/
 // Port A
@@ -131,7 +130,6 @@ extern "C"
 #define WK2124_RST          "PB6"   // WK2124芯片复位引脚
 #define WK2124_IRQ          "PB7"   // WK2124芯片中断信号
 #define FLASH_CSS           "PB12"   // 外置FLASH 片选脚
-
 
 // Port C
 #define TEMP1               "PC0"   // 腔体温度
@@ -144,7 +142,7 @@ extern "C"
 #define CHARGE_CONTROL      "PC9"
 
 // Port D
-#define RS485_RTC       "PD12"   // 红外按键信号
+#define RS485_RTC       "PD12"   // MODBUS控制信号
 
 
 // Port E

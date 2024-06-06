@@ -268,7 +268,6 @@ void modbus_register_init(m_uint16_t Address, m_uint16_t Threshold)
         m_uint16_t SingleBatteryVoltage;
         m_uint16_t SingleBatteryBalanceStatus;
         m_int16_t SingleBatteryTemperature;
-        m_uint16_t SingleBatteryReserved;
     }BatteryDevice;
 #pragma pack()
 
@@ -278,7 +277,6 @@ void modbus_register_init(m_uint16_t Address, m_uint16_t Threshold)
         Sensor[i].SingleBatteryVoltage = 0;
         Sensor[i].SingleBatteryBalanceStatus = 0;
         Sensor[i].SingleBatteryTemperature = 0;
-        Sensor[i].SingleBatteryReserved = 0;
     }
 
     ModBusData.SlotChannelNums = 4;
@@ -533,7 +531,7 @@ err_t __modbus_write_single_register(m_uint16_t Address, m_uint16_t WriteData)
  */
 access_mode_e __get_register_access_mode(m_uint16_t Address)
 {
-    access_mode_e Mode;
+    access_mode_e Mode = READ_ONLY;
     RegisterMapping *RegisterMap = NULL;
     m_uint16_t MapSize = 0;
 

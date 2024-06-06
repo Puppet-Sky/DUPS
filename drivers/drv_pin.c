@@ -365,7 +365,7 @@ void __init_gpio_clk(GPIO_TypeDef *GPIOx)
             __HAL_RCC_GPIOB_CLK_ENABLE();
             break;
     case (uint32_t)GPIOC:
-            __HAL_RCC_GPIOA_CLK_ENABLE();
+            __HAL_RCC_GPIOC_CLK_ENABLE();
             break;
     case (uint32_t)GPIOD:
                 __HAL_RCC_GPIOD_CLK_ENABLE();

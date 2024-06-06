@@ -11,6 +11,7 @@
 #include <rtthread.h>
 #include <board.h>
 #include <drv_common.h>
+#include "drv_serial.h"
 
 RT_WEAK void rt_hw_board_init()
 {
@@ -26,6 +27,11 @@ RT_WEAK void rt_hw_board_init()
     /* Set the shell console output device */
 #if defined(RT_USING_DEVICE) && defined(RT_USING_CONSOLE)
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
+
+    rt_device_t Device = rt_console_get_device();
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+    config.baud_rate = BAUD_RATE_460800;
+    rt_device_control(Device, RT_DEVICE_CTRL_CONFIG, &config);
 #endif
 
     /* Board underlying hardware initialization */

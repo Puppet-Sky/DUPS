@@ -14,7 +14,15 @@
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
 
-rt_device_t ACDevice;
+typedef struct
+{
+    rt_device_t Device;
+    uint32_t    DeviceFlag;
+    rt_tick_t   SendTimestamps;         // 上一次发送时间， 前后间距100ms
+}AC_Device_t;
+AC_Device_t ACDevice;
+
+
 uint8_t COMM_comm_buff[AC_COMM_BUF_SIZE];  //BMS 通讯缓冲区
 
 /*
@@ -33,7 +41,7 @@ static uint16_t _rec_head_frame(const void* data_buf, uint16_t data_len)
     while(rec_size == 0)
     {
         //往其中读取一字节
-        ret = rt_device_read(ACDevice, 0, buf_pos, 1);
+        ret = rt_device_read(ACDevice.Device, 0, buf_pos, 1);
 
         //接收到帧头
         if(ret > 0 && buf_pos[0] == 0x5A)
@@ -57,7 +65,7 @@ static uint16_t _rec_head_frame(const void* data_buf, uint16_t data_len)
 
     while(rec_size < data_len)
     {
-        ret = rt_device_read(ACDevice, 0, buf_pos, data_len - rec_size);
+        ret = rt_device_read(ACDevice.Device, 0, buf_pos, data_len - rec_size);
 
         //认为一帧数据接收完成
         if(ret <= 0)
@@ -86,7 +94,7 @@ uint16_t recv_data_frame(void *data_buf, uint16_t data_len)
 
     while(rec_size < data_len)
     {
-        ret = rt_device_read(ACDevice, 0, buf_pos, data_len - rec_size);
+        ret = rt_device_read(ACDevice.Device, 0, buf_pos, data_len - rec_size);
 
         //认为一帧数据接收完成
         if(ret <= 0)
@@ -145,11 +153,15 @@ rt_bool_t _acb_send_one_frame_data(const void* data_buf, uint16_t data_len)
     char* buf_pos = (char*)data_buf;
     uint16_t left_size = data_len;
 
+    // 前后发送间隔不低于100ms
+    if(rt_tick_get() - ACDevice.SendTimestamps < 100)
+        rt_thread_delay(10);
+
     RT_ASSERT((data_buf != RT_NULL) && (data_len != 0));
 
     while (left_size > 0)
     {
-        int16_t ret = rt_device_write(ACDevice, 0, buf_pos, left_size);
+        int16_t ret = rt_device_write(ACDevice.Device, 0, buf_pos, left_size);
         if (ret < 0)
         {
             break;
@@ -320,26 +332,28 @@ void ac_board_set_device(const char* device_name)
 
     RT_ASSERT(device_name != RT_NULL);
     dev = rt_device_find(device_name);
-
     if (dev != RT_NULL && rt_device_open(dev, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_INT_RX) == RT_EOK)
     {
-        ACDevice = dev;
+        ACDevice.Device = dev;
         /* 设置接收回调函数 */
         rt_device_set_rx_indicate(dev, acb_rx_ind);
     }
     else
     {
-        if (ACDevice != RT_NULL){
+        if (ACDevice.Device != RT_NULL){
             /* close old finsh device */
-            rt_device_close(ACDevice);
+            rt_device_close(ACDevice.Device);
         }
         LOG_E("gas can not find device: %s\n", device_name);
     }
+
+    ACDevice.SendTimestamps = 0;
 }
 
 #define ACB_RECV_ALL_EVENTS      (SYNCH_ACB_RECV_EVENT | SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT)
 
 struct rt_timer ACPollTimer;
+struct rt_timer ACCommucationTimeout;
 
 void ac_poll_timer_timeout(void *parameter)
 {
@@ -348,14 +362,19 @@ void ac_poll_timer_timeout(void *parameter)
     rt_event_send(SendEvent, SYNCH_ACB_POLL_DATA_EVENT);
 }
 
+void ac_board_communication_timeout(void *parametr)
+{
+
+}
+
 void ac_thread_entery(void *parameter)
 {
     LOG_D("AC board thread running");
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
 
-    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
-
+    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_start(&ACPollTimer);
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
@@ -368,6 +387,8 @@ void ac_thread_entery(void *parameter)
                 // 处理接收数据
                 acb_analyse(RecEvents);
                 rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+
+                rt_timer_start(&ACPollTimer);
             }
 
             if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)

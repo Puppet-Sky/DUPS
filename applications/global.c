@@ -95,8 +95,6 @@ int __data_center_init(void)
     /* 这一步 GPIOC配置不成功 需要重新配置 */
     __init_data_center_info();
     __init_control_board_gpio();
-    extern void IWDG_init(uint16_t TimeoutTick);
-    IWDG_init(3);
     __init_event_paramter();
 
     return 0;
@@ -238,12 +236,17 @@ void __init_control_board_gpio(void)
 Device_Saving_Parameter_t DEFAULT_PARAMETER_SETTING =
 {
         .DeviceNumber = 1000,
+        .GatewayBaudrate = 9600,
         .GatewayAddress = 251,
+        .DeviceCatagory = 0x586,
         .PowerBoardSetting = {
                 .OverChargingThreshold = 4000,
                 .OverDischargingThreshold = 15000,
                 .ChargingFitting = {-10.74, 22000, 2062},
                 .DisChargingFitting = {10.74, -22000, 2062}
+        },
+        .ModbusSetting = {
+                .MaintenanceDischargeThreshold = 10
         },
         .ParameterCRC = 0,
 };

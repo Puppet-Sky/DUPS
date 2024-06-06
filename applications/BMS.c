@@ -280,7 +280,7 @@ uint16_t _bms_rec_respond_msg(uint8_t *p_msg_buf, uint16_t buf_len)
             size = _bms_rec_one_frame_data(p_msg_buf, buf_len);
             bms.rx_ind = RT_FALSE;
             wait_rec = RT_FALSE;
-            //mem_printfx("Gas rec: ", (uint8_t *)p_msg_buf, size);
+
 
             if (!size)
             {

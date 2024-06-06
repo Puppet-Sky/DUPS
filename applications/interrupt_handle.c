@@ -70,7 +70,7 @@ void EXTI9_5_IRQHandler(void)
         else
             rt_event_send(ReEvent, INTERRUPT_MC_DISABLE_EVENT);
 
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K1)->pin);
+        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(AC_SW_IN)->pin);
     }
 
     if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(WK2124_IRQ)->pin) != 0x00u)

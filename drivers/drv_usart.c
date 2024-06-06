@@ -323,9 +323,9 @@ static rt_err_t stm32_gpio_configure(struct stm32_uart_config *config)
            { .pin_index = GET_PIN(D, 8),  .normal_uart = -1, .remap_uart =  3 },
            { .pin_index = GET_PIN(D, 9),  .normal_uart = -1, .remap_uart =  3 },
 
-           /* uasrtt4 config */
-           { .pin_index = GET_PIN(C, 10), .normal_uart =  4, .remap_uart = -1 },
-           { .pin_index = GET_PIN(C, 11), .normal_uart =  4, .remap_uart = -1 },
+           /* uartt4 config */
+           { .pin_index = GET_PIN(C, 10), .normal_uart =  4, .remap_uart = 3 },
+           { .pin_index = GET_PIN(C, 11), .normal_uart =  4, .remap_uart = 3 },
 
            /* uasrtt5 config */
            { .pin_index = GET_PIN(C, 12), .normal_uart =  5, .remap_uart = -1 },

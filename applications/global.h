@@ -47,7 +47,7 @@
 #define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
 #define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
 #define BMS_SYNC_SIZE      (4)
-#define BMS_COMM_BUF_SIZE  (128)            //BMS 通讯缓冲区大小
+#define BMS_COMM_BUF_SIZE  (256)            //BMS 通讯缓冲区大小
 
 /*-------------- PB 线程设置 --------------*/
 #define PB_THREAD_STACK_SIZE  768
@@ -65,7 +65,7 @@
 #define MODBUS_PROCESS_BUFF_SIZE    128
 #define MODBUS_TX_BUFF_SZIE         300
 
-#define MODBUS_DEVICE_NAME         "uart4"
+#define MODBUS_DEVICE_NAME         "uart3"
 
 /*-------------- AC Board 线程设置 --------------*/
 #define ACB_THREAD_STACK_SIZE  768
@@ -74,7 +74,7 @@
 
 #define ACB_DEVICE_NAME        "uart4"
 #define AB_CHANNEL_NUMS       8         // 对外输出路数
-#define AC_COMM_BUF_SIZE        128
+#define AC_COMM_BUF_SIZE        256
 
 typedef enum
 {
@@ -224,6 +224,7 @@ typedef struct Output_Slot_Data
 {
     uint16_t    OutputChannelNums;      // 输出路数
     uint16_t    OutputControlFlag;      // 8路本安输出控制标志, 前8位有效
+    uint16_t    ManualControlFlag;        // 手动控制标志位，手动控制时设置此标志位
     SingleSlotData_t SingleData[MAX_OUTPUT_CHANNEL];    // 8路本安输出槽数据
 }Output_Slot_Data_t;
 
@@ -330,7 +331,7 @@ typedef struct Device_Saving_Parameter
 #define INTERRUPT_WK2124_RECV_EVENT          (0x0001 << 7)               // WK2124收到数据
 
 
-#define INTERRUPT_ALL_EVENT                  (INTERRUPT_IR_K1_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K3_EVENT | INTERRUPT_IR_K4_EVENT | INTERRUPT_IR_K5_EVENT |\
+#define INTERRUPT_ALL_EVENT                  (INTERRUPT_IR_K1_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K3_EVENT | INTERRUPT_IR_K4_EVENT | INTERRUPT_IR_K5_EVENT |\
                                               INTERRUPT_MC_ENABLE_EVENT | INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_WK2124_RECV_EVENT)
 
 /* 按键中断重映射 */

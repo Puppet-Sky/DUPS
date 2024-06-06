@@ -110,7 +110,8 @@ rt_err_t __modbus_init(const char *DeviceName)
 
     // 将串口波特率设置为115200
     struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
-    config.baud_rate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+//    config.baud_rate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+    config.baud_rate = 9600;
     rt_device_control(ModBus.Device, RT_DEVICE_CTRL_CONFIG, &config);
 
     ModBus.ControlPin = RS485_RTC;
@@ -276,6 +277,7 @@ void modbus_thread_entry(void *parameter)
 {
     LOG_D("Modbus thread running...");
     __modbus_init(MODBUS_DEVICE_NAME);
+
     modbus_register_init(get_data_center_info()->DeviceParameter.GatewayAddress,
                          get_data_center_info()->DeviceParameter.ModbusSetting.MaintenanceDischargeThreshold);
     while(1)
