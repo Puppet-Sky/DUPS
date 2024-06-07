@@ -35,7 +35,7 @@ uint8_t serial_rx3_int_buff[RT_SERIAL_RB_SIZE_512] = {0};
 
 #ifdef BSP_USING_UART4
 static struct rt_ringbuffer serial_rx4_ringbuff;
-uint8_t serial_rx4_int_buff[RT_SERIAL_RB_SIZE_128] = {0};
+uint8_t serial_rx4_int_buff[RT_SERIAL_RB_SIZE_512] = {0};
 #endif /* BSP_USING_UART4 */
 
 #ifdef BSP_USING_UART5

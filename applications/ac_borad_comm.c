@@ -120,6 +120,7 @@ COMM_Status_e __recieve_pack(uint8_t *COMM_comm_buff)
     PackHeader_t *Head = (PackHeader_t *)COMM_comm_buff;
     uint16_t send_fcs = 0;
     uint16_t rec_fcs = 0;
+    uint16_t PackLength = BSWAP_16(Head->Length);
 
     if(Head->Command != AC_COMMAND_VERSION &&  Head->Command != AC_COMMAND_POLL_DATA && Head->Command != AC_COMMAND_ISSUE_INSTRUCTION)
     {
@@ -128,13 +129,14 @@ COMM_Status_e __recieve_pack(uint8_t *COMM_comm_buff)
     }
 
     // 接受剩余的数据
-    recv_data_frame(COMM_comm_buff + sizeof(PackHeader_t), Head->Length);
+    recv_data_frame(COMM_comm_buff + sizeof(PackHeader_t), PackLength);
+    mem_printfx("ac board pack=======>", COMM_comm_buff, PackLength + sizeof(PackHeader_t));
 
     /** 求和校验 */
-    send_fcs = *(uint16_t*)(COMM_comm_buff + sizeof(PackHeader_t) + Head->Length - 2);
+    send_fcs = *(uint16_t*)(COMM_comm_buff + sizeof(PackHeader_t) + PackLength - 2);
     send_fcs = BSWAP_16(send_fcs);
     //校验时，排除了包头的两字节引导符，指令和长度字节
-    rec_fcs = crc_cumulative_sum(COMM_comm_buff, sizeof(PackHeader_t) + Head->Length - 2);
+    rec_fcs = crc_cumulative_sum(COMM_comm_buff, sizeof(PackHeader_t) + PackLength- 2);
     if (send_fcs != rec_fcs){
         LOG_E("COMM rec crc 0x%04X is not send crc 0x%04X\n", rec_fcs, send_fcs);
         return COMM_CRC_ERROR;
@@ -373,7 +375,7 @@ void ac_thread_entery(void *parameter)
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
 
-    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
     rt_timer_start(&ACPollTimer);
     while(1)
     {

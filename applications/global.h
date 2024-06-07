@@ -74,7 +74,7 @@
 
 #define ACB_DEVICE_NAME        "uart4"
 #define AB_CHANNEL_NUMS       8         // 对外输出路数
-#define AC_COMM_BUF_SIZE        256
+#define AC_COMM_BUF_SIZE        300
 
 typedef enum
 {

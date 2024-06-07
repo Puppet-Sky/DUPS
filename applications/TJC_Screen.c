@@ -721,7 +721,7 @@ void _ac_output_info_page_show_backgroud(void *parameter)
 
 void _show_ac_output_page1(void)
 {
-    char SendBuff[20] = {0};
+    char SendBuff[30] = {0};
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
     uint8_t ChannelNums = 0;
     uint8_t ControlFlag = ACData->OutputControlFlag;
@@ -731,6 +731,8 @@ void _show_ac_output_page1(void)
     {
         ChannelNums = 4;
     }
+    else
+        ChannelNums = ACData->OutputMaxChannelNums;
 
     for(int i = 0; i < ChannelNums; i++)
     {
@@ -747,18 +749,22 @@ void _show_ac_output_page1(void)
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电压信息
-        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, i, ACData->OutputChannel[i].ACVoltage);
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, i, ACData->OutputChannel[i].ACVoltage/1000);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电流信息
-        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, i, ACData->OutputChannel[i].ACCurrent);
+        rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, i, ACData->OutputChannel[i].ACCurrent/10);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新温度信息
+        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, i, ACData->OutputChannel[i].Temp);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 
     // 数量小于
     if(ChannelNums < 4)
     {
-        for(int i = ChannelNums; i < 4; i++)
+        for(int i = ChannelNums; i < 8; i++)
         {
             rt_sprintf(SendBuff, AC_CHANNEL_NUM_CHAR);
             lcd_send_buff(SendBuff, rt_strlen(SendBuff));
@@ -770,7 +776,7 @@ void _show_ac_output_page2(void)
 {
     char SendBuff[20] = {0};
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-    uint8_t ChannelNums = 0;
+    uint8_t ChannelNums = ACData->OutputMaxChannelNums;
     uint8_t ControlFlag = ACData->OutputControlFlag;
 
     for(int i = 4; i < ChannelNums; i++)
@@ -792,7 +798,11 @@ void _show_ac_output_page2(void)
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电流信息
-        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, (i%4), ACData->OutputChannel[i].ACCurrent);
+        rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, (i%4), ACData->OutputChannel[i].ACCurrent);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        // 更新温度信息
+        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, (i%4), ACData->OutputChannel[i].Temp);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 }
@@ -846,6 +856,7 @@ void _ac_output_info_page_s1_key(void *parameter)
 {
     uint16_t ControlFlag = get_data_center_info()->ACData.OutputControlFlag;
     rt_event_t SendEvent = get_modbus_control_event();
+    rt_event_t RecEvent = get_synch_data_event();
 
     // 状态切换
     ControlFlag ^= (0x0001 << ACChannelNums);
@@ -854,6 +865,7 @@ void _ac_output_info_page_s1_key(void *parameter)
 
     // 发送状态切换事件
     rt_event_send(SendEvent, MODBUS_CONTROL_AC_OUTPUT_CONTROL);
+    rt_event_send(RecEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
 
 }
 
