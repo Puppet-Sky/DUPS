@@ -28,6 +28,7 @@ rt_event_t get_synch_data_event(void){return &DataCenter.DeviceEvent.SynchDataEv
 rt_event_t get_device_status_event(void){return &DataCenter.DeviceEvent.DeviceStatusEvent;}
 rt_event_t get_bms_status_event(void){return &DataCenter.DeviceEvent.BMSStatusEvent;}
 rt_event_t get_modbus_control_event(void){return &DataCenter.DeviceEvent.ModbusControlEvent;}
+rt_event_t get_virtual_serial_event(void){return &DataCenter.DeviceEvent.VirtualSerialEvent;}
 Power_Board_Parameter_t *get_power_baord_setting(void){return &DataCenter.DeviceParameter.PowerBoardSetting;}
 Data_Center_t *get_data_center_info(void){return &DataCenter;}
 
@@ -161,7 +162,14 @@ int __init_event_paramter(void)
     if (result != RT_EOK)
     {
         LOG_E("init Modbus event failed.\n");
-        return -5;
+        return -6;
+    }
+
+    result = rt_event_init(&DataCenter.DeviceEvent.VirtualSerialEvent, "VirSer", RT_IPC_FLAG_FIFO);
+    if (result != RT_EOK)
+    {
+        LOG_E("init WatchDogEvent failed.\n");
+        return -7;
     }
 
     return 0;
@@ -516,8 +524,8 @@ void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size)
 }
 
 // 每个中断事件对应的引脚
-char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, WK2124_IRQ};
-GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_RESET, GPIO_PIN_SET };
+char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, AC_SW_IN, WK2124_IRQ};
+GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_RESET, GPIO_PIN_SET };
 rt_tick_t TriggerTimestamp[32] = {0};
 rt_tick_t TriggerTimeout[32] = {100, 100, 100, 100, 100, 10, 10, 10};
 #define INTERVAL_TRIGGER_TIME       200

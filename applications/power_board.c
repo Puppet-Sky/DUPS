@@ -78,6 +78,12 @@ FlagStatus get_maintain_discharge_flag(void)
         return RESET;
 }
 
+void update_acb_acstatus(uint8_t Flag1, uint8_t Flag2)
+{
+    PowerBaordInfo.ACInputStatus = Flag1;
+    PowerBaordInfo.ACInputEnable = Flag2;
+}
+
 /**
  * 控制充电机开关
  * @param State
@@ -87,7 +93,7 @@ void charger_control(FunctionalState State)
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
-    if(PowerBaordInfo.ChargeEnable == ENABLE)
+    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE)
         ENABLE_BATTERY_CHARGING();
     else
         DISABLE_BATTERY_CHARGING();
@@ -124,7 +130,7 @@ void inverter_control(FunctionalState State)
     if(State == PowerBaordInfo.HisDischargEnable)
         return;
 
-    if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.MaintainDischargeFlag == ENABLE)
+    if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
     {
         TimeoutTick = 2500;
 
@@ -172,6 +178,8 @@ void __exter_pin_control(void)
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
         else
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
+
+        PowerBaordInfo.HisACInputEnbale = PowerBaordInfo.ACInputEnable;
     }
 }
 
@@ -265,6 +273,7 @@ void __init_power_board(void)
     rt_timer_init(&BatteryControlTimer, "DSGT", battery_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     PowerBaordInfo.ACInputEnable = ENABLE;
+    PowerBaordInfo.HisACInputEnbale = ENABLE;
     PowerBaordInfo.ChargeEnable = ENABLE;
     PowerBaordInfo.DischargEnable = ENABLE;
     PowerBaordInfo.HisChargeEnable = DISABLE;
@@ -460,12 +469,12 @@ uint16_t adc_value_convert_to_temprature(uint16_t value)
         TempData = 0; // 温度为0℃
     else
     {
-        uint16_t R0, R1, T0, T1;
+        float R0, R1, T0, T1;
         R0 = RegMapping[i]; R1 = RegMapping[i - 1];
         T0 = TempMapping[i]; T1 = TempMapping[i - 1];
 
         // 根据插值法一一对应
-        TempData = (R1 - Res) / (R1 - R0) * (T0 - T1) + T1;
+        TempData = ((R1 - Res) / (R1 - R0) * (T0 - T1) + T1)*10;
     }
 
     return TempData;
@@ -608,13 +617,23 @@ void event_interrupt_handle(void)
 
 
     RecvEvent = get_interrupt_anti_shake_event();
-    if(rt_event_recv(RecvEvent, INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_MC_ENABLE_EVENT, RT_EVENT_FLAG_OR | RT_WAITING_NO, RT_WAITING_NO, &Recieves) == RT_EOK)
+    if(rt_event_recv(RecvEvent, INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_MC_ENABLE_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &Recieves) == RT_EOK)
     {
         if(Recieves & INTERRUPT_MC_DISABLE_EVENT)
             maintainous_discharge_control(DISABLE);
 
         if(Recieves & INTERRUPT_MC_ENABLE_EVENT)
             maintainous_discharge_control(ENABLE);
+    }
+
+    RecvEvent = get_device_status_event();
+    if(rt_event_recv(RecvEvent, DEVICE_STATUS_AC_CONN_EVENT | DEVICE_STATUS_AC_DISCONN_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &Recieves) == RT_EOK)
+    {
+        if(Recieves & DEVICE_STATUS_AC_CONN_EVENT)
+            PowerBaordInfo.ACInputStatus = SET;
+
+        if(Recieves & DEVICE_STATUS_AC_DISCONN_EVENT)
+            PowerBaordInfo.ACInputStatus = RESET;
     }
 }
 
@@ -704,7 +723,7 @@ void power_baord_state_normal_transform(void)
         PowerBaordInfo.ACInputEnable = ENABLE;
         PowerBaordInfo.ChargeEnable = DISABLE;
         PowerBaordInfo.DischargEnable = DISABLE;
-        return;
+        goto UPDATE;
     }
     // 充电禁止
     else if(!IS_CHARGE_CONTROL_ENABLE())
@@ -734,6 +753,7 @@ void power_baord_state_normal_transform(void)
         PowerBaordInfo.DischargEnable = DISABLE;
     }
 
+    // 正常状态切换
     else
     {
         PowerBaordInfo.ACInputEnable = ENABLE;
@@ -765,13 +785,13 @@ void power_baord_state_normal_transform(void)
     if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL || PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGE || PowerBaordInfo.DeviceStatus == POWER_BOARD_DISCHARG ||
             PowerBaordInfo.DeviceStatus == POWER_BOARD_MAINTAIN_DISCHARGE)
     {
-        if(PowerBaordInfo.MaintainDischargeFlag == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
+        if(PowerBaordInfo.ModbusDischargeControl == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_CHARGE_DISCHARGE;
             PowerBaordInfo.ChargeEnable = DISABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
         }
-        else if(PowerBaordInfo.MaintainDischargeFlag == DISABLE)
+        else if(PowerBaordInfo.ModbusDischargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_DISCHARGE;
             PowerBaordInfo.DischargEnable = DISABLE;
@@ -783,11 +803,11 @@ void power_baord_state_normal_transform(void)
         }
     }
 
-    if (OldStatus != PowerBaordInfo.DeviceStatus)
-    {
-        PowerBaordInfo.DeviceStatusFlag = SET;
-        __exter_pin_control();
-    }
+ UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
+            {
+                PowerBaordInfo.DeviceStatusFlag = SET;
+                __exter_pin_control();
+            }
 }
 #endif
 
@@ -799,7 +819,8 @@ void update_device_status_handle(void)
 void pintf_board_info(void)
 {
     rt_kprintf("\n\n==========================================================>\r\n");
-    LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus); LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
+    LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus);
+    LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
 //    LOG_D("ACInputStatus: %u", PowerBaordInfo.ACInputStatus);
     LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET"); LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET"); LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag); LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
 
@@ -821,7 +842,7 @@ void synch_power_board_to_data_center(void)
         Data->CavityTemp = PowerBaordInfo.TempratureValue[0];
         Data->DischargeMOS1Temp = PowerBaordInfo.TempratureValue[1];
         Data->ChargeMOSTemp = PowerBaordInfo.TempratureValue[2];
-        Data->DischargeMOS2Temp = PowerBaordInfo.TempratureValue[4];
+        Data->DischargeMOS2Temp = PowerBaordInfo.TempratureValue[3];
 
         Data->DeviceStatus = PowerBaordInfo.DeviceStatus;
         Data->ControlFlag = (PowerBaordInfo.DischargeControlFlag | PowerBaordInfo.ChargeControlFlag);

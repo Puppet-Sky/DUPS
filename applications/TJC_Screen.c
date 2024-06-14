@@ -33,6 +33,7 @@ typedef enum
     LCD_AC_OUTPUT_DATA_PAGE,
     LCD_AC_OUTPUT_CONTROL_PAGE,
     LCD_DEVICE_INFO_PAGE,
+    LCD_DEVICE_INFO_PAGE2,
     LCD_OUTPUT_INFO_PAGE,
     LCD_CALIBRATION_PAGE,
     LCD_VOLTAGE_CALIBRATE_PAGE,
@@ -165,6 +166,7 @@ rt_err_t lcd_send_buff(void *buff, uint16_t length)
 #define SLOT_CONTROL_PAGE_I         "page7"
 #define AC_OUTPUT_CONTROL_PAGE_I    "page8"
 #define DEVICE_INFO_PAGE_I          "page9"
+#define DEVICE_INFO_PAGE2_I         "page10"
 
 #define VOLTAGE_CALIBRATE_PAGE_I    "page10"
 #define CURRENT_CALIBRATE_PAGE_I    "page11"
@@ -198,8 +200,8 @@ void _battery_info_page_s1_key(void *paramter)
 }
 
 
-char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "电池充电报警",
-                            "电池放电报警", "电池异常"};
+char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "电池充电受控", "电池放电受控", "电池充放电受控",
+        "电池充电报警", "电池放电报警", "电池故障"};
 void __battery_info_page_update_devcie_status(void)
 {
 
@@ -522,7 +524,6 @@ void _alarm_info_page3_update_data(void *paramter)
             rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 0);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
-
         if(TempLine2 & (1 << i))
             rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 1);
         else
@@ -794,11 +795,11 @@ void _show_ac_output_page2(void)
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电压信息
-        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, (i%4), ACData->OutputChannel[i].ACVoltage);
+        rt_sprintf(SendBuff, AC_CHANNEL_VOLTAGE, (i%4), ACData->OutputChannel[i].ACVoltage/1000);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电流信息
-        rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, (i%4), ACData->OutputChannel[i].ACCurrent);
+        rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, (i%4), ACData->OutputChannel[i].ACCurrent/10);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新温度信息
@@ -905,6 +906,104 @@ void _device_info_page_show_backgroud(void *parameter)
 
     // 防止测试过程中，突发报警将显示屏切换过去
     SET_BIT(LCDDevice.LCDGloablFlag, LCD_BURST_EVENT_DISABLE_FLAG);
+}
+
+#define GPIO_LEVEL_MARK     "LM%d.val=%d"
+#define GPIO_CONTROL_MARK   "LM%d.txt=\"0x%02X\""
+void _device_info_page_update_data(void *parameter)
+{
+    uint8_t LevelMark[16] = { 0 };
+    char SendBuff[20];
+    char *GPIOOutMapping[] = {HOLD_ON, INVERT_RC, PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, RS485_RTC, WK2124_SCS, WDG};
+    char *GPIOInputMapping[] = {AC_SW_IN};
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+
+    // 读取输出寄存器
+    for(int i = 0; i < sizeof(GPIOOutMapping)/sizeof(GPIOOutMapping[0]); i++)
+        LevelMark[i] = gpio_read_output(GPIOOutMapping[i]);
+
+    // 显示AC板状态
+    LevelMark[8] = ACData->ACSWState;
+    LevelMark[9] = ACData->ACState;
+
+    // 读取输入寄存器
+    for(int i = 0; i < sizeof(GPIOInputMapping)/sizeof(GPIOInputMapping[0]); i++)
+        LevelMark[i + 10] = gpio_read_input(GPIOInputMapping[i]);
+
+    // 显示控制状态
+    LevelMark[14] = (uint8_t)(get_data_center_info()->OutputSlotData.OutputControlFlag);
+    LevelMark[15] = ACData->OutputControlFlag;
+
+    for(int i = 0; i < 11; i++)
+    {
+        rt_sprintf(SendBuff, GPIO_LEVEL_MARK, i, LevelMark[i]);
+        lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    }
+
+    for(int i = 14; i < 16; i++)
+    {
+        rt_sprintf(SendBuff, GPIO_CONTROL_MARK, i, LevelMark[i]);
+        lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    }
+
+}
+
+void _device_info_page_add_key(void *parameter)
+{
+    lcd_page_switch(LCD_DEVICE_INFO_PAGE2);
+}
+
+void _device_info_page_del_key(void *parameter)
+{
+    lcd_page_switch(LCD_DEVICE_INFO_PAGE2);
+}
+
+
+
+void _device_info_page2_show_backgroud(void *parameter)
+{
+    char SendBuff[20];
+
+    rt_sprintf(SendBuff, "page %s", DEVICE_INFO_PAGE2_I);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+#define DEVICE_INFO_PAGE2_TEMP_UPDATE    "x%d.txt=\"%d.%d℃\""
+#define DEVICE_INFO_PAGE2_UPDATA         "x%d.txt=\"%d\""
+void _device_info_page2_update_data(void *parameter)
+{
+    char SendBuff[20];
+    uint16_t TxtMark[6] = {0};
+    Power_Board_Data_t *PBIData = &get_data_center_info()->PowerBoardData;
+
+    TxtMark[0] = PBIData->CavityTemp;
+    TxtMark[1] = PBIData->ChargeMOSTemp;
+    TxtMark[3] = PBIData->DischargeMOS1Temp;
+    TxtMark[4] = PBIData->DischargeMOS2Temp;
+    TxtMark[2] = get_data_center_info()->ACData.OutputMaxChannelNums;
+//    TxtMark[5] = get_data_center_info()->ACData.ACState;
+
+    for(int i = 0; i < sizeof(TxtMark)/sizeof(TxtMark[0]); i++)
+    {
+        if(i == 2 || i == 5)
+            rt_sprintf(SendBuff, DEVICE_INFO_PAGE2_UPDATA, i, TxtMark[i]);
+        else
+            rt_sprintf(SendBuff, DEVICE_INFO_PAGE2_TEMP_UPDATE, i, TxtMark[i]/10, TxtMark[i]%10);
+
+        lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+    }
+
+    _device_info_page_update_data(RT_NULL);
+}
+
+void _device_info_page2_add_key(void *parameter)
+{
+    lcd_page_switch(LCD_DEVICE_INFO_PAGE);
+}
+
+void _device_info_page2_del_key(void *parameter)
+{
+    lcd_page_switch(LCD_DEVICE_INFO_PAGE);
 }
 
 
@@ -1134,18 +1233,23 @@ void __burst_event_handle(void)
 {
     uint32_t TempFlag = get_data_center_info()->PowerBoardData.ControlFlag;
     uint32_t CurrentFlag = LCDDevice.AbnormalFlag;
+    uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
 
     // 检测是否新的标志位置高了 触发突发切换
-    if((CurrentFlag ^ TempFlag) & (~CurrentFlag))
+    if(NewTriggleFlag)
     {
         if(IS_ENABLE_BURST_EVENT(LCDDevice.LCDGloablFlag) == DISABLE)
             return;
 
-        // 开路报警
-        if((TempFlag & (0x0001 << ALARM_BMS_TEMP_OPEN_CIRCUIT)) || (TempFlag & (0x0001 << ALARM_BMS_VOLTAGE_OPEN_CIRCUIT)))
+        if(NewTriggleFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
             lcd_page_switch(LCD_ALARM_INFO_PAGE2);
+        else if(NewTriggleFlag & (0x0001 << ALARM_BMS_VOLTAGE_OPEN_CIRCUIT))
+            lcd_page_switch(LCD_ALARM_INFO_PAGE4);
+        else if(NewTriggleFlag & (0x0001 << ALARM_BMS_TEMP_OPEN_CIRCUIT))
+            lcd_page_switch(LCD_ALARM_INFO_PAGE3);
         else
             lcd_page_switch(LCD_ALARM_INFO_PAGE1);
+
     }
     // 记录新报警标志位
     LCDDevice.AbnormalFlag = TempFlag;
@@ -1254,10 +1358,22 @@ void lcd_page_switch(LCDPage_e Page)
             break;
 
         case LCD_DEVICE_INFO_PAGE:
+            LCDDevice.show_background = _device_info_page_show_backgroud;
+            LCDDevice.update_page = _device_info_page_update_data;
+            LCDDevice.add_key = _device_info_page_add_key;
+            LCDDevice.del_key = _device_info_page_del_key;
+            LCDDevice.timeout = __lcd_nop_page;
+            break;
+
+        case LCD_DEVICE_INFO_PAGE2:
+            LCDDevice.show_background = _device_info_page2_show_backgroud;
+            LCDDevice.update_page = _device_info_page2_update_data;
+            LCDDevice.add_key = _device_info_page2_add_key;
+            LCDDevice.del_key = _device_info_page2_del_key;
+            LCDDevice.timeout = __lcd_nop_page;
             break;
 
         default:
-
             break;
     }
 

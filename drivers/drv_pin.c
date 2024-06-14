@@ -527,6 +527,16 @@ GPIO_PinState gpio_read_input(const char *name)
     return HAL_GPIO_ReadPin(index->gpio, index->pin);
 }
 
+GPIO_PinState gpio_read_output(const char *name)
+{
+    const struct pin_index *index;
+    index = get_pin_from_name(name);
+
+    RT_ASSERT(index != RT_NULL);
+
+    return HAL_GPIO_ReadOutputBit(index->gpio, index->pin);
+}
+
 void gpio_write_output(const char *name, GPIO_PinState PinState)
 {
     const struct pin_index *index;

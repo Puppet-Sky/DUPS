@@ -11,6 +11,7 @@
 #include "board.h"
 #include "drv_pin.h"
 #include <rtthread.h>
+#include "drv_wk2124.h"
 
 void EXTI0_IRQHandler(void)
 {
@@ -75,9 +76,10 @@ void EXTI9_5_IRQHandler(void)
 
     if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(WK2124_IRQ)->pin) != 0x00u)
     {
-        rt_event_send(ReEvent, INTERRUPT_WK2124_RECV_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K1)->pin);
+        WK2124_IRQHandler(0);
+        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(WK2124_IRQ)->pin);
     }
+
 
     rt_interrupt_leave();
 }

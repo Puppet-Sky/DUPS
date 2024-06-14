@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    108
+#define     POWER_BOARD_SOFTWARE_VERSION    100
 #define     HARDWARE_VERSION                100
 
 /*-------------- GLOBAL 线程设置 -------------*/
@@ -75,6 +75,14 @@
 #define ACB_DEVICE_NAME        "uart4"
 #define AB_CHANNEL_NUMS       8         // 对外输出路数
 #define AC_COMM_BUF_SIZE        300
+
+/*-------------- Inverter 线程设置--------------*/
+#define INVERTER_THREAD_STACK_SIZE  768
+#define INVERTER_THREAD_PRIORITY    10
+#define INVERTER_THREAD_TICK        20
+
+#define INVERTER_SERIAL_BAUDRATE    9600
+#define INVERTER_PROCESS_BUFF_SIZE  32
 
 typedef enum
 {
@@ -227,6 +235,28 @@ typedef struct Output_Slot_Data
     uint16_t    ManualControlFlag;        // 手动控制标志位，手动控制时设置此标志位
     SingleSlotData_t SingleData[MAX_OUTPUT_CHANNEL];    // 8路本安输出槽数据
 }Output_Slot_Data_t;
+
+typedef struct Inverter_Data
+{
+    uint16_t    BatteryVoltage;         // 逆变器输入电压
+    uint8_t     Frequency;
+    uint8_t     Temperature;            // 温度
+    uint8_t     Power;                  // 功率
+    uint8_t     OutputVoltage;          // 输出电压
+    uint8_t     PerserveData;           // 保护数据按位确定
+}Inverter_Data_t;
+
+#define INVERTER_OVER_VOLTAGE_PROTECTION        (0x01 << 0)
+#define INVERTER_OVER_TEMP_PROTECTION           (0x01 << 1)
+#define INVERTER_SHORT_CIRCUIT_PROTECTION       (0x01 << 2)
+#define INVERTER_OVERLOAD_PROTECTION            (0x01 << 3)
+#define INVERTER_LOW_VOLTAGE_PROTECTION         (0x01 << 4)
+#define INVERTER_LOWING_VOLTAGE_PROTECTION      (0x01 << 5)
+#define INVERTER_LEAKAGE_PROTECTION             (0x01 << 6)
+#define INVERTER_DEVICE_STATUS                  (0x01 << 7)
+
+
+
 
 #pragma pack(1)
 typedef struct UpdateBatteryDataType
@@ -398,6 +428,17 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_REIGSTER_UPDATE_EVENT                (MODBUS_REGISTER_SLOT_UPDATE | MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE |\
                                                      MODBUS_REGISTER_ACB_UPDATE)
 
+#define VIRTUAL_SERIAL0_RECIEVE_EVENT       (0X0001 << 0)               // 虚拟串口0接收空闲中断
+#define VIRTUAL_SERIAL1_RECIEVE_EVENT       (0X0001 << 1)               // 虚拟串口1接收空闲中断
+#define VIRTUAL_SERIAL2_RECIEVE_EVENT       (0X0001 << 2)               // 虚拟串口2接收空闲中断
+#define VIRTUAL_SERIAL3_RECIEVE_EVENT       (0X0001 << 3)               // 虚拟串口3接收空闲中断
+#define VIRTUAL_SERIAL4_RECIEVE_EVENT       (0X0001 << 4)               // 虚拟串口4接收空闲中断
+#define VIRTUAL_SERIAL5_RECIEVE_EVENT       (0X0001 << 5)               // 虚拟串口5接收空闲中断
+#define VIRTUAL_SERIAL6_RECIEVE_EVENT       (0X0001 << 6)               // 虚拟串口6接收空闲中断
+#define VIRTUAL_SERIAL7_RECIEVE_EVENT       (0X0001 << 7)               // 虚拟串口7接收空闲中断
+#define VIRTUAL_SERIAL_RECIEVE_EVENTS        (VIRTUAL_SERIAL0_RECIEVE_EVENT | VIRTUAL_SERIAL1_RECIEVE_EVENT | VIRTUAL_SERIAL2_RECIEVE_EVENT | VIRTUAL_SERIAL3_RECIEVE_EVENT |\
+                                              VIRTUAL_SERIAL4_RECIEVE_EVENT | VIRTUAL_SERIAL5_RECIEVE_EVENT | VIRTUAL_SERIAL6_RECIEVE_EVENT | VIRTUAL_SERIAL7_RECIEVE_EVENT)
+
 
 typedef struct Device_Event_Parameter
 {
@@ -408,6 +449,7 @@ typedef struct Device_Event_Parameter
     struct rt_event DeviceStatusEvent;                  // 设备状态事件
     struct rt_event BMSStatusEvent;                     // BMS状态事件
     struct rt_event ModbusControlEvent;                 // Modbus控制事件
+    struct rt_event VirtualSerialEvent;                 // 虚拟串口事件
 }Device_Event_Parameter_t;
 
 //整个工程的数据中心，全部的需要交互的数据都从这里面获取
@@ -419,6 +461,7 @@ typedef struct Data_Center
     Output_Slot_Data_t          OutputSlotData;         // 8路本安输出槽输出电压电流
     BMS_Data_t                  BMSData;                // BMS 数据
     AC_Board_Data_t             ACData;                 // 交流板数据
+    Inverter_Data_t             InverterData;           // 逆变器数据
     Device_Event_Parameter_t    DeviceEvent;            // 设备事件变量
 }Data_Center_t;
 
@@ -446,6 +489,7 @@ rt_event_t get_synch_data_event(void);
 rt_event_t get_device_status_event(void);
 rt_event_t get_bms_status_event(void);
 rt_event_t get_modbus_control_event(void);
+rt_event_t get_virtual_serial_event(void);
 Power_Board_Parameter_t *get_power_baord_setting(void);
 Data_Center_t *get_data_center_info(void);
 Output_Slot_Data_t *get_slot_data(void);

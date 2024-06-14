@@ -46,6 +46,10 @@ typedef struct
 typedef struct VersionPack
 {
     PackHeader_t Head;
+    uint8_t  ACControlFlag;                         // 获取初始控制标志位
+    uint8_t  ACChannelNums;                         // 获取最大输出路数
+    uint8_t  ACInputStatus;                         // 交流输入情况
+    uint8_t  ACSWStatus;                            // ACDC开关状态
     uint16_t SoftwareVersion;                       // 软件版本号 100 -> 1.00
     uint16_t PackCRC;
 }VersionPack_t;

@@ -10,7 +10,8 @@
 #include "global.h"
 #include "communication.h"
 #include "stm32f1xx_hal.h"
-#define DBG_TAG "PowB"
+#include "power_board.h"
+#define DBG_TAG "ACB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
 
@@ -178,7 +179,7 @@ rt_bool_t _acb_send_one_frame_data(const void* data_buf, uint16_t data_len)
 /**
  * 解析版本号包
  */
-void analyse_version_pack(void)
+rt_err_t analyse_version_pack(void)
 {
     // 接收剩余的数据
     COMM_Status_e Result;
@@ -187,16 +188,25 @@ void analyse_version_pack(void)
     if(Result == COMM_NORMAL)
     {
         VersionPack_t *Pack = (VersionPack_t *)COMM_comm_buff;
-        Device_Running_Parameter_t *ACData = &get_data_center_info()->RunningParameter;
+        Device_Running_Parameter_t *RunningData = &get_data_center_info()->RunningParameter;
+        AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
 
-        ACData->ACBoardSoftware = Pack->SoftwareVersion;
+        ACData->OutputControlFlag = Pack->ACControlFlag;
+        ACData->OutputMaxChannelNums = Pack->ACChannelNums;
+        ACData->ACSWState = Pack->ACSWStatus;
+        ACData->ACEnableControl = ACData->ACSWState;
+        RunningData->ACBoardSoftware = Pack->SoftwareVersion;
+        update_acb_acstatus(Pack->ACInputStatus, Pack->ACSWStatus);
+        return RT_EOK;
     }
+
+    return RT_ERROR;
 }
 
 /**
  * 解析周期数据上传包
  */
-void analyse_poll_data_pack(void)
+rt_err_t analyse_poll_data_pack(void)
 {
     // 接收剩余的数据
     COMM_Status_e Result;
@@ -211,7 +221,7 @@ void analyse_poll_data_pack(void)
         ACData->ACSWState = (Pack->ACSWControlFlag == RESET) ? RESET : SET;
 
         // 当外部交流状态发生变化时 发送对应的事件
-        if(ACData->ACState != (Pack->ACState == RESET))
+        if(ACData->ACState != Pack->ACState)
         {
             SendEvent = get_device_status_event();
             if(Pack->ACState == RESET)
@@ -222,23 +232,30 @@ void analyse_poll_data_pack(void)
 
         ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
+//        ACData->OutputControlFlag = Pack->ACControlFlag;
 
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
+
+//            if(ACData->OutputChannel[i].ACVoltage == 0)
+//                power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
         }
 
         // 更新AC板数据
         SendEvent = get_synch_data_event();
         rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
 
+        return RT_EOK;
     }
+
+    return RT_ERROR;
 }
 
 /**
  * 解析控制指令包
  */
-void analyse_control_pack(void)
+rt_err_t analyse_control_pack(void)
 {
     // 接收剩余的数据
     COMM_Status_e Result;
@@ -252,37 +269,42 @@ void analyse_control_pack(void)
         // 确保动作执行并正确回复
         if(ACData->OutputControlFlag != Pack->ACControlFlag)
         {
-            return;
+            return RT_ERROR;
         }
 
+        return RT_EOK;
     }
+    return RT_ERROR;
 }
 
-void acb_analyse(rt_uint32_t Recieves)
+rt_err_t acb_analyse(rt_uint32_t Recieves)
 {
     // 收到BMS数据（周期上传数据、控制指令ACK）
     uint16_t RecvLen = 0;
+    rt_err_t Result = RT_ERROR;
     rt_memset(COMM_comm_buff, 0, sizeof(COMM_comm_buff));
     RecvLen = _rec_head_frame(COMM_comm_buff, sizeof(PackHeader_t));
 
-    mem_printfx("\n\n=====>BMS RECEIVE: ", COMM_comm_buff, RecvLen);
+    mem_printfx("\n\n=====>ACB RECEIVE: ", COMM_comm_buff, RecvLen);
 
     PackHeader_t *Head = (PackHeader_t *)COMM_comm_buff;
 
     switch(Head->Command)
     {
         case AC_COMMAND_VERSION:
-            analyse_version_pack();
+            Result= analyse_version_pack();
             break;
         case AC_COMMAND_POLL_DATA:
-            analyse_poll_data_pack();
+            Result = analyse_poll_data_pack();
             break;
         case AC_COMMAND_ISSUE_INSTRUCTION:
-            analyse_control_pack();
+            Result = analyse_control_pack();
             break;
         default:
             break;
     }
+
+    return Result;
 }
 
 void send_control_pack(void)
@@ -317,6 +339,21 @@ void send_poll_data_pack(void)
     _acb_send_one_frame_data(&Pack, sizeof(Pack));
 }
 
+void send_version_pack(void)
+{
+    PollVersionPack_t Pack;
+
+    Pack.Head.FrameHead = COMM_FRAME_HEAD;
+    Pack.Head.Command = AC_COMMAND_VERSION;
+    Pack.Head.Length = sizeof(Pack) - sizeof(Pack.Head);
+    Pack.Head.Length = BSWAP_16(Pack.Head.Length);
+
+    Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));
+
+    _acb_send_one_frame_data(&Pack, sizeof(Pack));
+
+}
+
 /*******************************************************************************************************************/
 static rt_err_t acb_rx_ind(rt_device_t dev, rt_size_t size)
 {
@@ -346,7 +383,7 @@ void ac_board_set_device(const char* device_name)
             /* close old finsh device */
             rt_device_close(ACDevice.Device);
         }
-        LOG_E("gas can not find device: %s\n", device_name);
+        LOG_E("ac board can not find device: %s\n", device_name);
     }
 
     ACDevice.SendTimestamps = 0;
@@ -369,11 +406,50 @@ void ac_board_communication_timeout(void *parametr)
 
 }
 
+/**
+ * 初始化AC交流通讯数据，必须读取到AC板的初始化数据才进行下一步
+ */
+void ac_board_init(void)
+{
+    // 读取AC板初始化状态
+    while(1)
+    {
+        rt_event_t RecEvent = get_synch_data_event();
+        rt_uint32_t RecEvents = 0;
+
+        send_version_pack();
+        LOG_D("Try to connect to AC board...");
+
+        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 5000, &RecEvents) == RT_EOK)
+        {
+            if(RecEvents & SYNCH_ACB_RECV_EVENT)
+            {
+                // 处理接收数据
+                rt_err_t Result = acb_analyse(RecEvents);
+                rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+
+                if(Result == RT_EOK)
+                {
+                    // 向PBI同步状态
+                    break;
+                }
+            }
+
+        }
+
+    }
+}
+
 void ac_thread_entery(void *parameter)
 {
     LOG_D("AC board thread running");
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
+
+    // 等待交流板启动完成
+    rt_thread_delay(1000);
+
+    ac_board_init();
 
     rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
     rt_timer_start(&ACPollTimer);

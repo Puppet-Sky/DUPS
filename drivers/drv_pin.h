@@ -46,6 +46,7 @@ void gpio_init_analog(const char *name);
 void gpio_init_af_in(const char *name);
 
 GPIO_PinState gpio_read_input(const char *name);
+GPIO_PinState gpio_read_output(const char *name);
 void gpio_write_output_triggle(const char *name);
 void gpio_write_output(const char *name, GPIO_PinState PinState);
 #endif /* DRIVERS_DRV_PIN_H_ */
