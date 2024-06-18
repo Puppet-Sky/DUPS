@@ -114,12 +114,12 @@ void battery_timeout_func(void *parameter)
     {
         gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET);
         // 需要延迟打开
-        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
     }
     else
     {
         gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
-        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
     }
 
 }
