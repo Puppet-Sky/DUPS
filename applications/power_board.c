@@ -132,9 +132,12 @@ void inverter_control(FunctionalState State)
 
     if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
     {
-        TimeoutTick = 2500;
+        TimeoutTick = 5000;
+
 
         ENABLE_BATTERY_OUTPUT();
+//        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+
         rt_timer_stop(&BatteryControlTimer);
         rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
 
@@ -148,6 +151,7 @@ void inverter_control(FunctionalState State)
     {
         TimeoutTick = 2500;
         DISABLE_BATTERY_OUTPUT();
+//        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
 
         // 停止前一阶段
         rt_timer_stop(&BatteryControlTimer);

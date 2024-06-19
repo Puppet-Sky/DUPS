@@ -3,4 +3,4 @@ clean2:
 	-$(RM) $(OBJS) *.elf
 	-@echo ' '
     
-*.elf: $(wildcard ..G:/XJProject/UPS_MultipleChannel/DC_Board/linkscripts/STM32F103VC/link.lds)
+*.elf: $(wildcard ../linkscripts/STM32F103VC/link.lds)

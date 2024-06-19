@@ -468,6 +468,7 @@ void bms_thread_entry(void *parameter)
     rt_tick_t BMSTick = 0;
     rt_event_t SendEvent = get_watchdog_event();
 
+    rt_thread_delay(10000);
     //查询BMS版本号
     read_bms_version();
 
