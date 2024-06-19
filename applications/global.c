@@ -17,6 +17,7 @@
 #include "drv_pin.h"
 #include "board.h"
 #include "drv_flash.h"
+#include "update_flag.h"
 
 /* --------------------数据中心----------------------- */
 Data_Center_t DataCenter;
@@ -595,8 +596,12 @@ void event_forwarding(void)
 
 void Global_thread_entry(void *parameter)
 {
-//    __init_data_center_info();
     rt_event_t SendEvents = get_watchdog_event();
+
+#ifdef USING_IAP_BOOTLOADER
+    update_flag_init();
+#endif
+
     while(1)
     {
         // 处理中断防抖

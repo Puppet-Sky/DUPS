@@ -25,6 +25,10 @@
 #define     POWER_BOARD_SOFTWARE_VERSION    100
 #define     HARDWARE_VERSION                100
 
+// 启用bootloader
+#define     USING_IAP_BOOTLOADER
+
+
 /*-------------- GLOBAL 线程设置 -------------*/
 #define Global_THREAD_STACK_SIZE  512
 #define Global_THREAD_PRIORITY    10
