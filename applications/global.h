@@ -26,7 +26,7 @@
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
-#define     USING_IAP_BOOTLOADER
+//#define     USING_IAP_BOOTLOADER
 
 
 /*-------------- GLOBAL 线程设置 -------------*/
@@ -102,6 +102,7 @@ typedef enum
     POWER_BOARD_CHARGE,
     POWER_BOARD_DISCHARG,
     POWER_BOARD_MAINTAIN_DISCHARGE,
+    POWER_BOARD_LOW_POWER,                       // 电池低电量状态
     POWER_BAORD_CONTROLED_CHARGE,                // 电池充电受控
     POWER_BOARD_CONTROLED_DISCHARGE,             // 电池放电受控
     POWER_BOARD_CONTROLED_CHARGE_DISCHARGE,      // 电池充放电受控

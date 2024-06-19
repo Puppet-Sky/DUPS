@@ -200,11 +200,10 @@ void _battery_info_page_s1_key(void *paramter)
 }
 
 
-char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "电池充电受控", "电池放电受控", "电池充放电受控",
+char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "低电量状态", "电池充电受控", "电池放电受控", "电池充放电受控",
         "电池充电报警", "电池放电报警", "电池故障"};
 void __battery_info_page_update_devcie_status(void)
 {
-
     char SendBuff[40] = {0};
     int MapLen = sizeof(DeviceStatusMap) / sizeof(DeviceStatusMap[0]);
     Power_Board_e Status = get_data_center_info()->PowerBoardData.DeviceStatus;
@@ -218,7 +217,6 @@ void __battery_info_page_update_devcie_status(void)
 
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     return;
-
 }
 
 void _battery_info_page_update_data(void *parameter)

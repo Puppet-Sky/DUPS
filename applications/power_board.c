@@ -751,10 +751,19 @@ void power_baord_state_normal_transform(void)
     // 放电禁止
     else if(!IS_DISCHARGE_CONTROL_ENABLE())
     {
-        PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
+        if(PowerBaordInfo.DischargeControlFlag & (0x0001 << ALARM_LOW_CAPCITY))
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_LOW_POWER;
+        }
+        else
+        {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
+        }
+
         PowerBaordInfo.ACInputEnable = ENABLE;
         PowerBaordInfo.ChargeEnable = ENABLE;
         PowerBaordInfo.DischargEnable = DISABLE;
+
     }
 
     // 正常状态切换
