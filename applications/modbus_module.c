@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <rtthread.h>
 #include "stm32f1xx_hal.h"
+#include "global.h"
 
 #define DBG_TAG "MODBUS"
 #define DBG_LVL DBG_LOG
@@ -256,12 +257,21 @@ void modbus_register_init(m_uint16_t Address, m_uint16_t Threshold)
     rt_memset(&ModBusData, 0, sizeof(ModBusData));
 
     ModBusData.Address = Address;
+    ModBusData.ProgramVersion = POWER_BOARD_SOFTWARE_VERSION;
     ModBusData.BatteryCapacity = -1;
     ModBusData.MaintenanceDischargeThreshold = Threshold;
     ModBusData.ExternalOutput = SET;
     ModBusData.BatteryChargeControl = ENABLE;
     ModBusData.BatteryDischargeControl = ENABLE;
     ModBusData.ACOutputControlFlag = 0x0F;
+
+    //获取STM32唯一标识码 按照MODBUS
+    ModBusData.UpsId[0] = (uint16_t)(HAL_GetUIDw0() >> 16);
+    ModBusData.UpsId[1] = (uint16_t)(HAL_GetUIDw0());
+    ModBusData.UpsId[2] = (uint16_t)(HAL_GetUIDw1() >> 16);
+    ModBusData.UpsId[3] = (uint16_t)(HAL_GetUIDw1());
+    ModBusData.UpsId[4] = (uint16_t)(HAL_GetUIDw2() >> 16);
+    ModBusData.UpsId[5] = (uint16_t)(HAL_GetUIDw2());
 
 #pragma pack(1)
     typedef struct {

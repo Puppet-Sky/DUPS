@@ -274,7 +274,7 @@ typedef struct UpdateBatteryDataType
 // BMS向数据中心同步数据
 typedef struct BMS_Data
 {
-    uint16_t bat_voltage_total;    // 电池总电压(单位：mV)
+    uint16_t bat_voltage_total;    // 电池总电压(单位：0.1V)
     uint8_t bat_capiaity;    // 电池容量(0~100)
     uint8_t bat_health;      // 电池健康状况(0~100)
     uint16_t bat_charge_current;    //电池充电电流
@@ -390,8 +390,9 @@ typedef struct Device_Saving_Parameter
 #define SYNCH_ACB_OUTPUT_CONTROL_EVENT      (0x0001 << 7)               // AC 交流输出控制
 #define SYNCH_ACB_POLL_DATA_EVENT           (0x0001 << 8)               // AC定时轮询数据
 #define SYNCH_ACB_CONTROL_RECV_EVENT        (0x0001 << 9)               // 接收到AC板控制状态的变化
+#define SYNCH_INVERTER_EVENT                (0x0001 << 10)              // 逆变器数据更新
 
-#define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_ACB_RECV_EVENT)
+#define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_ACB_RECV_EVENT | SYNCH_INVERTER_EVENT)
 
 /* 设备状态事件 */
 #define DEVICE_STATUS_NORMAL_EVENT          (0x0001 << 0)               // 设备正常状态
@@ -423,7 +424,7 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_CONTROL_AC_OUTPUT_CONTROL            (0x0001 << 13)               // MODBUS 修改放电截止电压
 #define MODBUS_CONTROL_SLOT_CONTROL_EVENT           (0x0001 << 14)              // modbus 修改控制安全栅输出
 
-
+#define MODBUS_REGISTER_INVERTER_UPDATE             (0x0001 << 26)              // 更新逆变器数据到Modbus寄存器
 #define MODBUS_REGISTER_SLOT_UPDATE                 (0x0001 << 27)              // 更新 modbus寄存器中的值 AC板
 #define MODBUS_UPPER_POLL_DATA_EVENT                (0x0001 << 28)              // Modbus 收到上位机指令
 #define MODBUS_REGISTER_BMS_UPDATE                  (0x0001 << 29)              // 更新 modbus寄存器中的值 BMS
@@ -431,7 +432,7 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_REGISTER_ACB_UPDATE                  (0x0001 << 31)              // 更新 modbus寄存器中的值 AC板
 
 #define MODBUS_REIGSTER_UPDATE_EVENT                (MODBUS_REGISTER_SLOT_UPDATE | MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE |\
-                                                     MODBUS_REGISTER_ACB_UPDATE)
+                                                     MODBUS_REGISTER_ACB_UPDATE | MODBUS_REGISTER_INVERTER_UPDATE)
 
 #define VIRTUAL_SERIAL0_RECIEVE_EVENT       (0X0001 << 0)               // 虚拟串口0接收空闲中断
 #define VIRTUAL_SERIAL1_RECIEVE_EVENT       (0X0001 << 1)               // 虚拟串口1接收空闲中断

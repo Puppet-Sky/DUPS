@@ -294,7 +294,7 @@ uint16_t wk2124_recv_packet(WK2124Serial_e SerialPort, void *RecvBuff, uint16_t 
         Len = wk2124_recv_data(&Port, Buff + ReadLens, BuffLen - ReadLens, 1);
 
         // 0x01是 modbus地址
-        if(Len > 0 && Buff[0] == 0x01)
+        if(Len > 0 && Buff[0] == 0x55)
         {
             ReadLens++;
             LeftRecvLen--;

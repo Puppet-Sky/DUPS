@@ -591,6 +591,9 @@ void event_forwarding(void)
 
         if(Recieves & SYNCH_SLOT_EVENT)
             rt_event_send(SendEvent, MODBUS_REGISTER_SLOT_UPDATE);
+
+        if(Recieves & SYNCH_INVERTER_EVENT)
+            rt_event_send(SendEvent, MODBUS_REGISTER_INVERTER_UPDATE);
     }
 }
 

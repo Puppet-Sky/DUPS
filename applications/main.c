@@ -29,13 +29,13 @@ int main(void)
     rt_event_t WatchdogEvrnt = get_watchdog_event();
     rt_uint32_t RecvEvents= 0;
 
-//    IWDG_init(3);
+    IWDG_init(3);
 
     while (1)
     {
         if(rt_event_recv(WatchdogEvrnt, WATCHDOG_ALL_EVENTS, RT_EVENT_FLAG_CLEAR | RT_EVENT_FLAG_AND, RT_WAITING_FOREVER, &RecvEvents) == RT_EOK)
         {
-//            HAL_IWDG_Refresh(&hiwdg);
+            HAL_IWDG_Refresh(&hiwdg);
             gpio_write_output_triggle(WDG);
         }
         rt_thread_mdelay(500);

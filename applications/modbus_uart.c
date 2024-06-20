@@ -273,6 +273,17 @@ void _update_register_from_slot(void)
 
 }
 
+void _update_register_from_inverter(void)
+{
+    extern ModbusRegisterMapping ModBusData;
+    Inverter_Data_t *Temp = &get_data_center_info()->InverterData;
+
+    ModBusData.InverterOutputVoltage = Temp->OutputVoltage*10;
+    ModBusData.InventerOutputFrequency = Temp->Frequency;
+    ModBusData.TotalLoadPower = Temp->Power;
+    ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);
+}
+
 void modbus_thread_entry(void *parameter)
 {
     LOG_D("Modbus thread running...");
@@ -305,6 +316,9 @@ void modbus_thread_entry(void *parameter)
 
             if(Recieves & MODBUS_REGISTER_SLOT_UPDATE)
                 _update_register_from_slot();
+
+            if(Recieves & MODBUS_REGISTER_INVERTER_UPDATE)
+                _update_register_from_inverter();
         }
 
         rt_thread_delay(50);

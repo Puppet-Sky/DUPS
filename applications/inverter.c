@@ -26,13 +26,14 @@ typedef struct
     uint16_t    BatteryVoltage;         // 逆变器输入电压
     uint8_t     Frequency;
     uint8_t     Temperature;            // 温度
-    uint8_t     Power;                  // 功率
+    uint16_t     Power;                  // 功率
     uint8_t     OutputVoltage;          // 输出电压
     uint8_t     PerserveData;           // 保护数据按位确定
 }InverterData_t;
 
 typedef struct
 {
+//    uint8_t     Head1;                  // 帧头1
     uint16_t    Head;                   // 帧头
     InverterData_t  Data;               // 数据
     uint8_t     PackCRC;                // 帧校验
@@ -85,7 +86,7 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             }
             else
             {
-                LOG_D("Channel[%d] don't recv response");
+                LOG_D("Channel[%d] don't recv response", i);
             }
 
             Result = analyse_inverter_pack(InverterProcessBuff, RecvLen, &RecvData);
@@ -96,11 +97,11 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             // 更新数据到数据中心
             Inverter_Data_t *InData = &get_data_center_info()->InverterData;
 
-            InData->BatteryVoltage = RecvData.BatteryVoltage;
+            InData->BatteryVoltage = BSWAP_16(RecvData.BatteryVoltage);
             InData->Frequency = RecvData.Frequency;
             InData->OutputVoltage = RecvData.OutputVoltage;
             InData->PerserveData = RecvData.PerserveData;
-            InData->Power = RecvData.Power;
+            InData->Power = BSWAP_16(RecvData.Power);
             InData->Temperature = RecvData.Temperature;
 
             LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
@@ -109,6 +110,9 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             LOG_D("PerserveData:    %d", InData->PerserveData);
             LOG_D("Power:    %d", InData->Power);
             LOG_D("Temperature:    %d", InData->Temperature);
+
+            rt_event_t SendEvent = get_synch_data_event();
+            rt_event_send(SendEvent, SYNCH_INVERTER_EVENT);
         }
     }
 
@@ -133,13 +137,9 @@ void inverter_thread_entry(void *parameter)
 
     LOG_D("inverter thread running");
 
-    wk2124_send_packet(WK2124_SERIAL_PORT_2, "Hallo word", 10, 100);
-
     while(1)
     {
         rt_uint32_t RecEvents = 0;
-
-        wk2124_send_packet(WK2124_SERIAL_PORT_2, "Hallo word", 10, 100);
 
         if(rt_event_recv(RecvEvent, INVERTER_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 1000, &RecEvents) == RT_EOK)
         {
