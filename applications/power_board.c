@@ -835,8 +835,11 @@ void pintf_board_info(void)
     LOG_D("Device Status: %d", PowerBaordInfo.DeviceStatus);
     LOG_D("ACInputStatus: %s", IS_AC_INPUT_ENABLE()?"SET":"RESET");
 //    LOG_D("ACInputStatus: %u", PowerBaordInfo.ACInputStatus);
-    LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET"); LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET"); LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag); LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
-
+    LOG_D("ChargeEnable:  %s", (PowerBaordInfo.ChargeEnable == SET)?"SET":"RESET");
+    LOG_D("DischargEnable:%s", (PowerBaordInfo.DischargEnable == SET)?"SET":"RESET");
+    LOG_D("Modbus Charge Enable: %s, Modbus Discharge Enable: %s", (PowerBaordInfo.ModbusChargeControl == SET)?"SET":"RESET", (PowerBaordInfo.ModbusDischargeControl == SET)?"SET":"RESET");
+    LOG_D("ChargeControlFlag : 0x%04X,      DischargeControlFlag: 0x%04X", PowerBaordInfo.ChargeControlFlag, PowerBaordInfo.DischargeControlFlag);
+    LOG_D("ChargeCurrent: %d, DischargeCurrent: %d", PowerBaordInfo.ChargeCurrent, PowerBaordInfo.DischargeCurrent);
     for(int i = 0; i < 4; i++)
         LOG_D("Temp%d: %d C", i, PowerBaordInfo.TempratureValue[i]);
 

@@ -14,6 +14,7 @@
 #include "board.h"
 #include "drv_serial.h"
 #include "BMS.h"
+#include "update_flag.h"
 
 #define DBG_TAG "MODBUS"
 #define DBG_LVL DBG_LOG
@@ -284,6 +285,25 @@ void _update_register_from_inverter(void)
     ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);
 }
 
+void _main_control_ota(void)
+{
+    save_upgrade_flag_to_flash(IAP_APP_NEED_UPGRADE);
+
+    rt_thread_delay(10);
+
+//    JumpToApp(UPDATE_IAP_ADDRESS);
+    rt_hw_cpu_reset();
+}
+
+void _bms_ota(void)
+{
+    save_upgrade_flag_to_flash(IAP_BMS_NEED_UPGRADE);
+
+    rt_thread_delay(10);
+
+    JumpToApp(UPDATE_IAP_ADDRESS);
+}
+
 void modbus_thread_entry(void *parameter)
 {
     LOG_D("Modbus thread running...");
@@ -319,6 +339,12 @@ void modbus_thread_entry(void *parameter)
 
             if(Recieves & MODBUS_REGISTER_INVERTER_UPDATE)
                 _update_register_from_inverter();
+
+            if(Recieves & MODBUS_CONTROL_MAIN_OTA_EVENT)
+                _main_control_ota();
+
+            if(Recieves & MODBUS_CONTROL_BMS_OTA_EVENT)
+                _bms_ota();
         }
 
         rt_thread_delay(50);

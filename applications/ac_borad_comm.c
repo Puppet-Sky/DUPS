@@ -317,7 +317,11 @@ void send_control_pack(void)
     Pack.Head.Length = sizeof(Pack) - sizeof(Pack.Head);
     Pack.Head.Length = BSWAP_16(Pack.Head.Length);
 
-    Pack.ACControlFlag = ACData->OutputControlFlag;
+    if(ACData->ACOutputEnable == ENABLE)
+        Pack.ACControlFlag = ACData->OutputControlFlag;
+    else
+        Pack.ACControlFlag = 0x00;
+
     Pack.ACSWControlFlag = ACData->ACEnableControl;
 
     Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));
@@ -412,6 +416,9 @@ void ac_board_communication_timeout(void *parametr)
 void ac_board_init(void)
 {
     // 读取AC板初始化状态
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+    ACData->ACOutputEnable = ENABLE;
+
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();

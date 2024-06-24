@@ -28,11 +28,11 @@ ModbusRegisterMapping ModBusData;                               //MODBUS寄存�
 #define BATTERY_DEVICE_TOTAL_SIZE               3          // 一个寄存器占13个地址
 
 #define OUTPUT_CHANNEL_NUM                      8
-#define OUTPUT_CHANNEL_STARTADDRESS             39
+#define OUTPUT_CHANNEL_STARTADDRESS             38
 #define OUTPUT_CHANNEL_TOTAL_SIZE               5
 
 #define SLOT_CHANNEL_NUM                        8
-#define SLOT_CHANNEL_STARTADDRESS               81
+#define SLOT_CHANNEL_STARTADDRESS               80
 #define SLOT_CHANNEL_TOTAL_SIZE                 2
 
 #define SENSOR_DEVICE_PULL_INFO_START_ADDRESS   101        // 第一个传感器轮询数据起始地址
@@ -76,40 +76,40 @@ RegisterMapping ModbusMapping1[] = {
     {2,     offsetof(ModbusRegisterMapping, ProgramVersion),                    READ_ONLY},     // 程序版本号 - 只读
     {3,     offsetof(ModbusRegisterMapping, UpsId),                             READ_ONLY},     // UPS ID - 只读
     {9,     offsetof(ModbusRegisterMapping, InverterOutputVoltage),                     READ_ONLY},     // 输出电压- 只读
-    {11,    offsetof(ModbusRegisterMapping, OutputMode),                        READ_ONLY},     // 输出模式 - 只读
-    {12,    offsetof(ModbusRegisterMapping, InventerOutputFrequency),                   READ_ONLY},     // 输出频率 - 只读
-    {13,    offsetof(ModbusRegisterMapping, TotalLoadCurrent),                       READ_ONLY},     // 负载侧电流 - 只读
-    {14,    offsetof(ModbusRegisterMapping, TotalLoadPower),                         READ_ONLY},     // 负载功率 - 只读
-    {15,    offsetof(ModbusRegisterMapping, BatteryTotalVoltage),               READ_ONLY},     // 电池组总电压 - 只读
-    {16,    offsetof(ModbusRegisterMapping, BatteryCapacity),                   READ_ONLY},     // 电量 - 只读
-    {17,    offsetof(ModbusRegisterMapping, BatteryChargeCurrent),              READ_ONLY},     // 电池充电电流 - 只读
-    {18,    offsetof(ModbusRegisterMapping, EstimatedChargeTime),               READ_ONLY},     // 预计充满时间 - 分 - 只读
-    {19,    offsetof(ModbusRegisterMapping, EstimatedDischargeTime),            READ_ONLY},     // 预计放电时长 - 分 - 只读
-    {20,    offsetof(ModbusRegisterMapping, BatteryHealth),                     READ_ONLY},     // 电池健康状态 - 只读
-    {21,    offsetof(ModbusRegisterMapping, ChargeAlarm),                       READ_ONLY},     // 充电异常报警 - 只读
-    {22,    offsetof(ModbusRegisterMapping, OpenCircuitAlarm),                  READ_ONLY},     // 采集线开路报警 - 只读
-    {23,    offsetof(ModbusRegisterMapping, OverchargeProtectionAlarm),         READ_ONLY},     // 过充保护报警 - 只读
-    {24,    offsetof(ModbusRegisterMapping, OverdischargeProtectionAlarm),      READ_ONLY},     // 电池过放报警 - 只读
-    {25,    offsetof(ModbusRegisterMapping, OvertemperatureAlarm),              READ_ONLY},     // 过温报警 - 只读
-    {26,    offsetof(ModbusRegisterMapping, BatteryCount),                      READ_ONLY},     // 电池节数 - 只读
-    {27,    offsetof(ModbusRegisterMapping, ControlBoardOTA),                   READ_WRITE},     // 控制板OTA远程升级 - 只读
-    {28,    offsetof(ModbusRegisterMapping, BMSBoardOTA),                       READ_WRITE},     // BMS板远程升级 - 只读
-    {29,    offsetof(ModbusRegisterMapping, MaintenanceDischargeThreshold),     READ_WRITE},     // 维护放电截止电量 - 只读
-    {30,    offsetof(ModbusRegisterMapping, MaintenanceDischarge),              READ_WRITE},     // 维护性放电 - 只读
-    {31,    offsetof(ModbusRegisterMapping, ExternalOutput),                    READ_WRITE},     // 对外输出功能 - 只读
-    {32,    offsetof(ModbusRegisterMapping, BMSVersion),                        READ_WRITE},     // BMS版本号 - 只读
-    {33,    offsetof(ModbusRegisterMapping, OverchargeProtectionFailure),       READ_ONLY},     // 过充保护失效 - 只读
-    {34,    offsetof(ModbusRegisterMapping, OverdischargeProtectionFailure),    READ_ONLY},     // 过放保护失效 - 只读
-    {35,    offsetof(ModbusRegisterMapping, BatteryChargeControl),    READ_WRITE},     // 过放保护失效 - 只读
-    {36,    offsetof(ModbusRegisterMapping, BatteryDischargeControl),    READ_WRITE},     // 过放保护失效 - 只读
+    {10,    offsetof(ModbusRegisterMapping, OutputMode),                        READ_ONLY},     // 输出模式 - 只读
+    {11,    offsetof(ModbusRegisterMapping, InventerOutputFrequency),                   READ_ONLY},     // 输出频率 - 只读
+    {12,    offsetof(ModbusRegisterMapping, TotalLoadCurrent),                       READ_ONLY},     // 负载侧电流 - 只读
+    {13,    offsetof(ModbusRegisterMapping, TotalLoadPower),                         READ_ONLY},     // 负载功率 - 只读
+    {14,    offsetof(ModbusRegisterMapping, BatteryTotalVoltage),               READ_ONLY},     // 电池组总电压 - 只读
+    {15,    offsetof(ModbusRegisterMapping, BatteryCapacity),                   READ_ONLY},     // 电量 - 只读
+    {16,    offsetof(ModbusRegisterMapping, BatteryChargeCurrent),              READ_ONLY},     // 电池充电电流 - 只读
+    {17,    offsetof(ModbusRegisterMapping, EstimatedChargeTime),               READ_ONLY},     // 预计充满时间 - 分 - 只读
+    {18,    offsetof(ModbusRegisterMapping, EstimatedDischargeTime),            READ_ONLY},     // 预计放电时长 - 分 - 只读
+    {19,    offsetof(ModbusRegisterMapping, BatteryHealth),                     READ_ONLY},     // 电池健康状态 - 只读
+    {20,    offsetof(ModbusRegisterMapping, ChargeAlarm),                       READ_ONLY},     // 充电异常报警 - 只读
+    {21,    offsetof(ModbusRegisterMapping, OpenCircuitAlarm),                  READ_ONLY},     // 采集线开路报警 - 只读
+    {22,    offsetof(ModbusRegisterMapping, OverchargeProtectionAlarm),         READ_ONLY},     // 过充保护报警 - 只读
+    {23,    offsetof(ModbusRegisterMapping, OverdischargeProtectionAlarm),      READ_ONLY},     // 电池过放报警 - 只读
+    {24,    offsetof(ModbusRegisterMapping, OvertemperatureAlarm),              READ_ONLY},     // 过温报警 - 只读
+    {25,    offsetof(ModbusRegisterMapping, BatteryCount),                      READ_ONLY},     // 电池节数 - 只读
+    {26,    offsetof(ModbusRegisterMapping, ControlBoardOTA),                   READ_WRITE},     // 控制板OTA远程升级 - 只读
+    {27,    offsetof(ModbusRegisterMapping, BMSBoardOTA),                       READ_WRITE},     // BMS板远程升级 - 只读
+    {28,    offsetof(ModbusRegisterMapping, MaintenanceDischargeThreshold),     READ_WRITE},     // 维护放电截止电量 - 只读
+    {29,    offsetof(ModbusRegisterMapping, MaintenanceDischarge),              READ_WRITE},     // 维护性放电 - 只读
+    {30,    offsetof(ModbusRegisterMapping, ExternalOutput),                    READ_WRITE},     // 对外输出功能 - 只读
+    {31,    offsetof(ModbusRegisterMapping, BMSVersion),                        READ_WRITE},     // BMS版本号 - 只读
+    {32,    offsetof(ModbusRegisterMapping, OverchargeProtectionFailure),       READ_ONLY},     // 过充保护失效 - 只读
+    {33,    offsetof(ModbusRegisterMapping, OverdischargeProtectionFailure),    READ_ONLY},     // 过放保护失效 - 只读
+    {34,    offsetof(ModbusRegisterMapping, BatteryChargeControl),    READ_WRITE},     // 过放保护失效 - 只读
+    {35,    offsetof(ModbusRegisterMapping, BatteryDischargeControl),    READ_WRITE},     // 过放保护失效 - 只读
 };
 
 //映射数组2 映射地址 101~179
-#define MAPPING2_SATRT_ADDRESS      37
+#define MAPPING2_SATRT_ADDRESS      36
 #define MAPPING2_END_ADDRESS        100
 RegisterMapping ModbusMapping2[] = {
-        {37,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 交流输出路数 - 只读
-        {38,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 交流输出控制 - 只读
+        {36,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 交流输出路数 - 只读
+        {37,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 交流输出控制 - 只读
         OUTPUT_CHANNEL_MAPPING(1),
         OUTPUT_CHANNEL_MAPPING(2),
         OUTPUT_CHANNEL_MAPPING(3),
@@ -118,8 +118,8 @@ RegisterMapping ModbusMapping2[] = {
         OUTPUT_CHANNEL_MAPPING(6),
         OUTPUT_CHANNEL_MAPPING(7),
         OUTPUT_CHANNEL_MAPPING(8),
-        {79,    offsetof(ModbusRegisterMapping, SlotChannelNums),    READ_ONLY},        // 安全栅输出路数 - 只读
-        {80,    offsetof(ModbusRegisterMapping, SlotControlFlag),    READ_WRITE},       // 安全栅输出控制 - 读写
+        {77,    offsetof(ModbusRegisterMapping, SlotChannelNums),    READ_ONLY},        // 安全栅输出路数 - 只读
+        {78,    offsetof(ModbusRegisterMapping, SlotControlFlag),    READ_WRITE},       // 安全栅输出控制 - 读写
         SLOT_CHANNEL_MAPPING(1),
         SLOT_CHANNEL_MAPPING(2),
         SLOT_CHANNEL_MAPPING(3),

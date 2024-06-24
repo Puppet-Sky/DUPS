@@ -14,6 +14,7 @@
 
 #define UPDATE_FLAG_ADDRESS            (0x8000000 + (0x800 * 19))         //保存在页
 #define UPDATE_APPLICATION_ADDRESS            (0x8000000 + (0x800 * 20))         //bootloader 占用40K数据
+#define UPDATE_IAP_ADDRESS              (0x8000000)
 
 /*内部flash 以16位组织内存，尽量按照16位*N进行读写*/
 typedef struct UpdateFlag
@@ -37,8 +38,8 @@ typedef enum
 
 void update_flag_init(void);
 void read_upgrade_flag_from_flash(UpdateFlag_t *Flag);
-void save_upgrade_flag_to_flash(UpdateFlag_t Flag);
-
+void save_upgrade_flag_to_flash(Upgrade_Flag_e Flag);
+void JumpToApp(uint32_t app_addr);
 
 uint16_t crc_cumulative_sum(const void *Data, uint16_t size);
 

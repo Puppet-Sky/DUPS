@@ -10,11 +10,12 @@
 #include "global.h"
 #include "rtthread.h"
 #include "modbus_module.h"
+#include "stm32f1xx_hal.h"
 
 int modbus_address_callback(m_uint16_t RegisterData)
 {
     rt_event_t ReEvent = get_modbus_control_event();
-    rt_event_send(ReEvent, MODBUS_CONTROL_UPDATE_EVENT);
+    rt_event_send(ReEvent, MODBUS_CONTROL_ADDRESS_EVENT);
 
     return 0;
 }
@@ -22,7 +23,7 @@ int modbus_address_callback(m_uint16_t RegisterData)
 int modbus_main_OTA_callback(m_uint16_t RegisterData)
 {
     rt_event_t ReEvent = get_modbus_control_event();
-    rt_event_send(ReEvent, MODBUS_CONTROL_UPDATE_EVENT);
+    rt_event_send(ReEvent, MODBUS_CONTROL_MAIN_OTA_EVENT);
 
     return 0;
 }
@@ -30,7 +31,7 @@ int modbus_main_OTA_callback(m_uint16_t RegisterData)
 int modbus_bms_ota_callback(m_uint16_t RegisterData)
 {
     rt_event_t ReEvent = get_modbus_control_event();
-    rt_event_send(ReEvent, MODBUS_CONTROL_UPDATE_EVENT);
+    rt_event_send(ReEvent, MODBUS_CONTROL_BMS_OTA_EVENT);
 
     return 0;
 }
@@ -61,13 +62,19 @@ int modbus_MC_callback(m_uint16_t RegisterData)
 
 int modbus_output_control_callback(m_uint16_t RegisterData)
 {
-    rt_event_t ReEvent = get_modbus_control_event();
+    rt_event_t ReEvent = get_synch_data_event();
+    AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
 
-    if(RegisterData == 0)
-        rt_event_send(ReEvent, MODBUS_CONTROL_OUTPUT_DISABLE_EVENT);
+    // 检验数据
+    if(!IS_FUNCTIONAL_STATE(RegisterData) || RegisterData == ACData->ACOutputEnable)
+        return 0;
+
+    if(RegisterData == DISABLE)
+        ACData->ACOutputEnable = DISABLE;
     else
-        rt_event_send(ReEvent, MODBUS_CONTROL_OUTPUT_ENABLE_EVENT);
+        ACData->ACOutputEnable = ENABLE;
 
+    rt_event_send(ReEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
     return 0;
 }
 
@@ -126,15 +133,15 @@ int modbus_slot_control_callback(m_uint16_t RegisterData)
 /******************************************************************************/
 ModbusCallback CallbackAccess[10] = {
         {1,     modbus_address_callback},                       // 修改地址
-        {27,    modbus_main_OTA_callback},                      // 控制板远程升级
-        {28,    modbus_bms_ota_callback},                       // BMS板远程升级
-        {29,    modbus_discharge_threshold_callback},           // 设置维护放电截止电量
-        {30,    modbus_MC_callback},                            // 设置维护放电
-        {31,    modbus_output_control_callback},                // 设置对外输出功能
-        {35,    modbus_battery_charge_control_callback},        // 设置充电控制功能
-        {36,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
-        {38,    modbus_output_control_callback},                // 设置交流对外输出控制功能
-        {80,    modbus_slot_control_callback},                  // 设置安全栅输出控制功能
+        {26,    modbus_main_OTA_callback},                      // 控制板远程升级
+        {27,    modbus_bms_ota_callback},                       // BMS板远程升级
+        {28,    modbus_discharge_threshold_callback},           // 设置维护放电截止电量
+        {29,    modbus_MC_callback},                            // 设置维护放电
+        {30,    modbus_output_control_callback},                // 设置对外输出功能
+        {34,    modbus_battery_charge_control_callback},        // 设置充电控制功能
+        {35,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
+        {37,    modbus_output_control_callback},                // 设置交流对外输出控制功能
+        {79,    modbus_slot_control_callback},                  // 设置安全栅输出控制功能
 };
 
 

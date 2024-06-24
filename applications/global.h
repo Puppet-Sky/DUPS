@@ -22,11 +22,11 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    100
+#define     POWER_BOARD_SOFTWARE_VERSION    101
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
-//#define     USING_IAP_BOOTLOADER
+#define     USING_IAP_BOOTLOADER
 
 
 /*-------------- GLOBAL 线程设置 -------------*/
@@ -209,6 +209,7 @@ typedef struct
     uint8_t         ACSWState       : 1;                // 交直流切换开关状态       SET: 开关使能；RESET：开关禁止
     uint8_t         ACEnableControl : 1;                // 交流输入使能                   ENABLE：使能交流输入；DISABLE：禁止交流输入
     uint8_t         ACState         : 1;                // 交流输入状态                   SET: 直流供电；RESET：交流供电
+    uint8_t         ACOutputEnable  : 1;                // 交流输出使能                   ENABLE: 容许交流控制；DIABLE：强制关闭交流输出
 
     uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
     uint8_t         OutputMaxChannelNums;               // 当前AC板外接交流路数
@@ -432,7 +433,7 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_REGISTER_ACB_UPDATE                  (0x0001 << 31)              // 更新 modbus寄存器中的值 AC板
 
 #define MODBUS_REIGSTER_UPDATE_EVENT                (MODBUS_REGISTER_SLOT_UPDATE | MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE |\
-                                                     MODBUS_REGISTER_ACB_UPDATE | MODBUS_REGISTER_INVERTER_UPDATE)
+                                                     MODBUS_REGISTER_ACB_UPDATE | MODBUS_REGISTER_INVERTER_UPDATE | MODBUS_CONTROL_MAIN_OTA_EVENT | MODBUS_CONTROL_BMS_OTA_EVENT)
 
 #define VIRTUAL_SERIAL0_RECIEVE_EVENT       (0X0001 << 0)               // 虚拟串口0接收空闲中断
 #define VIRTUAL_SERIAL1_RECIEVE_EVENT       (0X0001 << 1)               // 虚拟串口1接收空闲中断
