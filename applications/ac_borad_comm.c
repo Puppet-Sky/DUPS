@@ -419,7 +419,7 @@ void ac_board_init(void)
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
     ACData->ACOutputEnable = ENABLE;
 
-    while(0)
+    while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
         rt_uint32_t RecEvents = 0;
@@ -465,7 +465,7 @@ void ac_thread_entery(void *parameter)
         rt_event_t RecEvent = get_synch_data_event();
         rt_uint32_t RecEvents = 0;
 
-        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, &RecEvents) == RT_EOK)
+        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_FOREVER, &RecEvents) == RT_EOK)
         {
             if(RecEvents & SYNCH_ACB_RECV_EVENT)
             {
