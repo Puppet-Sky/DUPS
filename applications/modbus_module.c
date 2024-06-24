@@ -70,7 +70,7 @@ typedef struct {
 
 //映射数组1 映射地址 1~100
 #define MAPPING1_SATRT_ADDRESS      1
-#define MAPPING1_END_ADDRESS        36
+#define MAPPING1_END_ADDRESS        35
 RegisterMapping ModbusMapping1[] = {
     {1,     offsetof(ModbusRegisterMapping, Address),                           READ_WRITE},    // 设备地址号 - 读写
     {2,     offsetof(ModbusRegisterMapping, ProgramVersion),                    READ_ONLY},     // 程序版本号 - 只读
@@ -555,8 +555,8 @@ access_mode_e __get_register_access_mode(m_uint16_t Address)
         RegisterMap = ModbusMapping2;
         MapSize = sizeof(ModbusMapping2) / sizeof(ModbusMapping2[0]);
 
-        //当是传感器1~32的地址时，考虑将所有传感器都映射到一个上进行查找
-        Address = (Address - BATTERY_DEVICE_START_ADDRESS)%BATTERY_DEVICE_TOTAL_SIZE + BATTERY_DEVICE_START_ADDRESS;
+//        //当是传感器1~32的地址时，考虑将所有传感器都映射到一个上进行查找
+//        Address = (Address - BATTERY_DEVICE_START_ADDRESS)%BATTERY_DEVICE_TOTAL_SIZE + BATTERY_DEVICE_START_ADDRESS;
     }
     else if(Address >= MAPPING3_SATRT_ADDRESS && Address <= MAPPING3_END_ADDRESS)
     {
@@ -569,7 +569,7 @@ access_mode_e __get_register_access_mode(m_uint16_t Address)
         MapSize = sizeof(ModbusMapping4) / sizeof(ModbusMapping4[0]);
 
         //当是传感器轮询数据1~32的地址时，考虑将所有传感器都映射到一个上进行查找
-        Address = (Address - SENSOR_DEVICE_PULL_INFO_START_ADDRESS)%SENSOR_DEVICE_PULL_INFO_TOTAL_SIZE + SENSOR_DEVICE_PULL_INFO_START_ADDRESS;
+//        Address = (Address - SENSOR_DEVICE_PULL_INFO_START_ADDRESS)%SENSOR_DEVICE_PULL_INFO_TOTAL_SIZE + SENSOR_DEVICE_PULL_INFO_START_ADDRESS;
     }
     else
         return ERROR_MODE;
