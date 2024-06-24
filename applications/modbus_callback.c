@@ -104,7 +104,7 @@ int modbus_battery_discharge_control_callback(m_uint16_t RegisterData)
 
 int modbus_ac_outout_control_callback(m_uint16_t RegisterData)
 {
-    rt_event_t ReEvent = get_modbus_control_event();
+    rt_event_t ReEvent = get_synch_data_event();
 
     // 控制标志相同时不执行操作
     if((m_uint8_t)RegisterData == get_data_center_info()->ACData.OutputControlFlag)
@@ -112,7 +112,7 @@ int modbus_ac_outout_control_callback(m_uint16_t RegisterData)
 
     // 同步数据并通知事件发生
     get_data_center_info()->ACData.OutputControlFlag = (m_uint8_t)RegisterData;
-    rt_event_send(ReEvent, MODBUS_CONTROL_AC_OUTPUT_CONTROL);
+    rt_event_send(ReEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
 
     return 0;
 }

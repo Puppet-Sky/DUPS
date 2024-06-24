@@ -419,7 +419,7 @@ void ac_board_init(void)
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
     ACData->ACOutputEnable = ENABLE;
 
-    while(1)
+    while(0)
     {
         rt_event_t RecEvent = get_synch_data_event();
         rt_uint32_t RecEvents = 0;
