@@ -134,7 +134,7 @@ RegisterMapping ModbusMapping2[] = {
 
 // 主机下级设备定义标记之后的寄存器映射 映射地址 435~564
 #define MAPPING3_SATRT_ADDRESS      101
-#define MAPPING3_END_ADDRESS        194
+#define MAPPING3_END_ADDRESS        197
 RegisterMapping ModbusMapping3[] = {
         BATTERY_MAPPING(1),
         BATTERY_MAPPING(2),

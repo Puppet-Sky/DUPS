@@ -247,7 +247,7 @@ typedef struct Inverter_Data
     uint16_t    BatteryVoltage;         // 逆变器输入电压
     uint8_t     Frequency;
     uint8_t     Temperature;            // 温度
-    uint8_t     Power;                  // 功率
+    uint16_t     Power;                  // 功率
     uint8_t     OutputVoltage;          // 输出电压
     uint8_t     PerserveData;           // 保护数据按位确定
 }Inverter_Data_t;

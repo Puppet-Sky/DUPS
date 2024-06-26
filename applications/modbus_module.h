@@ -42,7 +42,7 @@ typedef int (*ModbusCallbackFunc)(m_uint16_t Register);
 /********************************* 每个需要MODBUS设置参数  ********************************************/
 #define MODBUS_DEFAULT_ADDRESS          251            //设备地址
 
-#define MODBUS_MAX_ADDRESS              194             //Modus 最大寄存器地址
+#define MODBUS_MAX_ADDRESS              197             //Modus 最大寄存器地址
 
 //对MODBUS进行读写操作
 #define MODBUS_READ_REGISTERS       0x03
@@ -163,7 +163,7 @@ typedef struct {
     m_uint16_t SlotControlFlag;             // 安全栅输出控制
     SLOT_OUTPUT_CONFIG;
 
-    m_uint16_t Reserved4[4];                // 保留
+    m_uint16_t Reserved4[5];                // 保留
 
     SINGLE_BATTERY_CONFIG;
 } ModbusRegisterMapping;

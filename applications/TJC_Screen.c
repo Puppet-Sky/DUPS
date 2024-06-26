@@ -224,6 +224,7 @@ void _battery_info_page_update_data(void *parameter)
     char SendBuff[30] = {0};
     uint16_t UpdateData[10] = {0};
     BMS_Data_t  BMSData = get_data_center_info()->BMSData;
+    Inverter_Data_t InveterData = get_data_center_info()->InverterData;
 
 //    UpdateData[0] = PowerData.DeviceStatus;
     UpdateData[1] = BMSData.bat_capiaity;
@@ -232,9 +233,9 @@ void _battery_info_page_update_data(void *parameter)
     UpdateData[4] = BMSData.bat_discharge_current;
     UpdateData[5] = BMSData.insulation_resistance_Rp;
     UpdateData[6] = BMSData.insulation_resistance_Rn;
-//    UpdateData[7] = ACData.;
-//    UpdateData[8] = ScreenData.ACOutputCurrent;
-//    UpdateData[9] = ScreenData.ACLoardPower;
+    UpdateData[7] = InveterData.OutputVoltage*10;
+    UpdateData[8] = (uint16_t)(InveterData.Power * 1000.0 / InveterData.OutputVoltage);
+    UpdateData[9] = InveterData.Power;
 
     __battery_info_page_update_devcie_status();
 

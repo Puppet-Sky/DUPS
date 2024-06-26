@@ -36,7 +36,7 @@ static uint16_t __modbus_rec_one_frame_data(const void* data_buf,
 {
     char* buf_pos = (char*)data_buf;
     uint16_t rec_size = 0;
-    uint16_t pause_time = 0;
+    rt_tick_t pause_time = rt_tick_get();
     int16_t ret = 0;
 
     RT_ASSERT((data_buf != RT_NULL) && (data_len != 0));
@@ -53,14 +53,14 @@ static uint16_t __modbus_rec_one_frame_data(const void* data_buf,
         if (ret <= 0)
         {
             /* 在10ms内没有接收到数据认为接收完一帧数据 */
-            if (++pause_time > 2000)
+            if (rt_tick_get() - pause_time > 100)
             {
                 break;
             }
         }
         else
         {
-            pause_time = 0;
+            pause_time = rt_tick_get();
             buf_pos += ret;
             rec_size += ret;
         }
