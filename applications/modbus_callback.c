@@ -14,8 +14,8 @@
 
 int modbus_address_callback(m_uint16_t RegisterData)
 {
-    rt_event_t ReEvent = get_modbus_control_event();
-    rt_event_send(ReEvent, MODBUS_CONTROL_ADDRESS_EVENT);
+    get_data_center_info()->DeviceParameter.GatewayAddress = RegisterData;
+    save_device_parameter();
 
     return 0;
 }

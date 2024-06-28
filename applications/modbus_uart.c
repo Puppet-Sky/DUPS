@@ -111,8 +111,8 @@ rt_err_t __modbus_init(const char *DeviceName)
 
     // 将串口波特率设置为115200
     struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
-//    config.baud_rate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
-    config.baud_rate = 9600;
+    config.baud_rate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+//    config.baud_rate = 9600;
     rt_device_control(ModBus.Device, RT_DEVICE_CTRL_CONFIG, &config);
 
     ModBus.ControlPin = RS485_RTC;
@@ -304,6 +304,24 @@ void _bms_ota(void)
     JumpToApp(UPDATE_IAP_ADDRESS);
 }
 
+
+void _modbus_address_update(void)
+{
+    extern ModbusRegisterMapping ModBusData;
+
+    ModBusData.Address = get_data_center_info()->DeviceParameter.GatewayAddress;
+}
+
+void _modbus_baudrate_update(void)
+{
+    // 将串口波特率设置为115200
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+    config.baud_rate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+
+    if(ModBus.Device != RT_NULL)
+        rt_device_control(ModBus.Device, RT_DEVICE_CTRL_CONFIG, &config);
+}
+
 void modbus_thread_entry(void *parameter)
 {
     LOG_D("Modbus thread running...");
@@ -345,6 +363,12 @@ void modbus_thread_entry(void *parameter)
 
             if(Recieves & MODBUS_CONTROL_BMS_OTA_EVENT)
                 _bms_ota();
+
+            if(Recieves & MODBUS_CONTROL_ADDRESS_EVENT)
+                _modbus_address_update();
+
+            if(Recieves & MODBUS_CONTROL_BAUDRATE_EVENT)
+                _modbus_baudrate_update();
         }
 
         rt_thread_delay(50);

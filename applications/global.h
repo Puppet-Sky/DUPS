@@ -338,6 +338,7 @@ typedef struct Device_Saving_Parameter
 {
     uint32_t                    DeviceNumber;           // 设备编号
     uint32_t                    GatewayBaudrate;        // 网关通讯波特率
+    uint32_t                    DebugBaudrate;          // 调试口波特率
     uint16_t                    GatewayAddress;         // 网关Modbus地址
     uint16_t                    DeviceCatagory;         // 设备类型
     Power_Board_Parameter_t     PowerBoardSetting;      // 功率板参数设置
@@ -424,6 +425,7 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_CONTROL_BATTERY_DISCHARGE_DISABLE    (0x0001 << 12)              // MODBUS 禁止电池充电
 #define MODBUS_CONTROL_AC_OUTPUT_CONTROL            (0x0001 << 13)               // MODBUS 修改放电截止电压
 #define MODBUS_CONTROL_SLOT_CONTROL_EVENT           (0x0001 << 14)              // modbus 修改控制安全栅输出
+#define MODBUS_CONTROL_BAUDRATE_EVENT               (0x0001 << 15)              // MODBUS 修改波特率
 
 #define MODBUS_REGISTER_INVERTER_UPDATE             (0x0001 << 26)              // 更新逆变器数据到Modbus寄存器
 #define MODBUS_REGISTER_SLOT_UPDATE                 (0x0001 << 27)              // 更新 modbus寄存器中的值 AC板
@@ -433,7 +435,8 @@ typedef struct Device_Saving_Parameter
 #define MODBUS_REGISTER_ACB_UPDATE                  (0x0001 << 31)              // 更新 modbus寄存器中的值 AC板
 
 #define MODBUS_REIGSTER_UPDATE_EVENT                (MODBUS_REGISTER_SLOT_UPDATE | MODBUS_UPPER_POLL_DATA_EVENT | MODBUS_REGISTER_BMS_UPDATE | MODBUS_REGISTER_PBI_UPDATE |\
-                                                     MODBUS_REGISTER_ACB_UPDATE | MODBUS_REGISTER_INVERTER_UPDATE | MODBUS_CONTROL_MAIN_OTA_EVENT | MODBUS_CONTROL_BMS_OTA_EVENT)
+                                                     MODBUS_REGISTER_ACB_UPDATE | MODBUS_REGISTER_INVERTER_UPDATE | MODBUS_CONTROL_MAIN_OTA_EVENT | MODBUS_CONTROL_BMS_OTA_EVENT |\
+                                                     MODBUS_CONTROL_BAUDRATE_EVENT)
 
 #define VIRTUAL_SERIAL0_RECIEVE_EVENT       (0X0001 << 0)               // 虚拟串口0接收空闲中断
 #define VIRTUAL_SERIAL1_RECIEVE_EVENT       (0X0001 << 1)               // 虚拟串口1接收空闲中断
