@@ -34,10 +34,8 @@ typedef enum
     LCD_AC_OUTPUT_CONTROL_PAGE,
     LCD_DEVICE_INFO_PAGE,
     LCD_DEVICE_INFO_PAGE2,
-    LCD_OUTPUT_INFO_PAGE,
-    LCD_CALIBRATION_PAGE,
-    LCD_VOLTAGE_CALIBRATE_PAGE,
-    LCD_CURRENT_CALIBRATE_PAGE,
+    LCD_DEVICE_SETTING_PAGE,
+
     LCD_ALL_PAGE
 }LCDPage_e;
 
@@ -69,6 +67,10 @@ typedef struct
     uint8_t BatteryNum;             // 当前显示中电池节数
 
 }LCD_Device_t;
+
+#define COLOR_WHITE                 0xFFFF
+#define COLOR_GREEN                 0x87E0
+#define COLOR_BLACK                 0x0000
 
 #define LCD_BURST_EVENT_DISABLE_FLAG     (0x0001 << 0)
 
@@ -167,9 +169,7 @@ rt_err_t lcd_send_buff(void *buff, uint16_t length)
 #define AC_OUTPUT_CONTROL_PAGE_I    "page8"
 #define DEVICE_INFO_PAGE_I          "page9"
 #define DEVICE_INFO_PAGE2_I         "page10"
-
-#define VOLTAGE_CALIBRATE_PAGE_I    "page10"
-#define CURRENT_CALIBRATE_PAGE_I    "page11"
+#define DEVICE_SETTING_PAGE_I       "page11"
 
 
 //页面类型枚举 用于切换页面时，对按键功能重定向
@@ -196,7 +196,7 @@ void _battery_info_page_func_key(void *parameter)
 
 void _battery_info_page_s1_key(void *paramter)
 {
-    lcd_page_switch(LCD_OUTPUT_INFO_PAGE);
+    ;
 }
 
 
@@ -997,7 +997,7 @@ void _device_info_page2_update_data(void *parameter)
 
 void _device_info_page2_add_key(void *parameter)
 {
-    lcd_page_switch(LCD_DEVICE_INFO_PAGE);
+    lcd_page_switch(LCD_DEVICE_SETTING_PAGE);
 }
 
 void _device_info_page2_del_key(void *parameter)
@@ -1026,9 +1026,6 @@ void __jump_battery_info_page(void *parameter)
 int8_t PowerSwitch = 0;            // 选中的开关编号
 #define POWER_24_SWITCH             "sw%d.val=%d"                    //控制24V对外输出
 #define PWOER_SWITCH_COLOR          "t%d.pco=%d"
-#define COLOR_WHITE                 0xFFFF
-#define COLOR_GREEN                 0x87E0
-#define COLOR_BLACK                 0x0000
 
 void _output_control_page_show_background(void *parameter)
 {
@@ -1120,7 +1117,420 @@ void _output_control_page_s1_key(void *parameter)
 
 }
 
+/********************************************************************************************/
+#define SUBWIDGET_MAX_NUM           6                   // 控件下的子控件数量最多设为6个
+#define SELECT_TITLE_WIDGET         "t%d.broderc=%d"    // 设置选中的边框颜色
+#define SELECT_PARAMETER_WIDGET     "va0.val=%d"        // 设置字符控件闪烁
 
+// 参数控件
+typedef struct
+{
+    uint8_t SubWidgetNums;          // 子控件数目
+    uint8_t CurrentIndex;           // 当前控件索引
+    uint8_t WidgetIDTable[SUBWIDGET_MAX_NUM];   // 子控件ID列表
+}ParameterWidget;
+
+// 参数控件列表
+ParameterWidget ParameterTable [] =
+{
+        {
+                .SubWidgetNums = 3,
+                .CurrentIndex = 0,
+                .WidgetIDTable = {7, 8, 9}
+        },
+
+        {
+                .SubWidgetNums = 1,
+                .CurrentIndex = 0,
+                .WidgetIDTable = {18}
+        },
+
+        {
+                .SubWidgetNums = 1,
+                .CurrentIndex = 0,
+                .WidgetIDTable = {12}
+        }
+};
+
+// 参数标题ID栏
+uint8_t TitleIDTable[] = {0, 1, 2};
+
+typedef enum
+{
+    WIDGET_TITLE = 0x00,
+    WIDGET_PARAMETER
+}WidgetType;
+
+
+// 当前关注的控件
+struct
+{
+    uint8_t     Column;     // 聚焦的行
+    WidgetType  Type;       // 聚焦的类型
+    uint8_t     ID;         // 聚焦的ID
+}FocusWidget;
+
+/**
+ * 用于使能字符控件的定时器是否启动
+ * @param State
+ */
+void enable_widget_twinckle(FunctionalState State)
+{
+    char SendBuff[20] = {0};
+    rt_sprintf(SendBuff, "tm0.en=%d", State);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+/**
+ * 设置指定标题栏窗口为指定颜色
+ * @param WidgetID
+ * @param Color
+ */
+void select_title_widget(uint8_t WidgetID, uint16_t Color)
+{
+    char SendBuff[20] = {0};
+
+    if(FocusWidget.Type != WIDGET_TITLE)
+        return;
+
+    rt_sprintf(SendBuff, SELECT_TITLE_WIDGET, WidgetID, Color);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+/**
+ * 选中指定字符控件进行闪烁
+ * @param WidgetID
+ * @param Color
+ */
+void select_parameter_widget(uint8_t WidgetID)
+{
+    char SendBuff[20] = {0};
+
+    if(FocusWidget.Type != WIDGET_PARAMETER)
+        return;
+
+    rt_sprintf(SendBuff, SELECT_PARAMETER_WIDGET, WidgetID);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _device_setting_page_show_background(void *parameter)
+{
+    char SendBuff[20] = {0};
+
+    rt_sprintf(SendBuff, "page %s", DEVICE_SETTING_PAGE_I);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    // 设置初始化
+    FocusWidget.Type = WIDGET_TITLE;
+    FocusWidget.ID = TitleIDTable[0];
+    FocusWidget.Column = 0;
+
+    select_title_widget(FocusWidget.ID, COLOR_GREEN);
+}
+
+#define MODBUS_ADDRESS_CHAR_WIDGET      "A%d.txt=\"%d\""
+void __update_modbus_address_data(void)
+{
+    char SendBuff[20] = {0};
+    uint8_t Address = get_data_center_info()->DeviceParameter.GatewayAddress;
+    uint8_t WidgetLength = ParameterTable[0].SubWidgetNums;
+
+    for(int i = 0; i < WidgetLength; i++)
+    {
+        rt_sprintf(SendBuff, MODBUS_ADDRESS_CHAR_WIDGET, i, (Address % 10));
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+        Address = Address / 10;
+    }
+}
+
+#define MODBUS_BAUDRATE_CHAR_WIDGET      "B0.txt=\"%d\""
+void __update_modbus_baudrate_data(void)
+{
+    char SendBuff[20] = {0};
+    uint32_t Baudrate = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+
+    rt_sprintf(SendBuff, MODBUS_BAUDRATE_CHAR_WIDGET, (Baudrate));
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+#define DEBUG_BAUDRATE_CHAR_WIDGET      "D0.txt=\"%d\""
+void __update_debug_baudrate_data(void)
+{
+    char SendBuff[20] = {0};
+    uint32_t Baudrate = 406800;
+
+    rt_sprintf(SendBuff, MODBUS_BAUDRATE_CHAR_WIDGET, (Baudrate));
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _device_setting_page_update_data(void *parameter)
+{
+    // 更新MODBUS地址数据
+    __update_modbus_address_data();
+
+    // 更新MODBUS波特率数据
+    __update_modbus_baudrate_data();
+
+    // 更新
+    __update_debug_baudrate_data();
+}
+
+// 校验设置的地址是否合法
+uint16_t check_address(uint8_t Address)
+{
+    uint8_t HundredBit, DecadeBit, UnitBit;
+    uint16_t ModbusAddress = Address;
+
+    // 地址小于255 合法直接退出
+    if(ModbusAddress < 0xFF && ModbusAddress > 0)
+        return ModbusAddress;
+
+    // 不合法，需要检验
+    HundredBit = ModbusAddress / 100;
+    DecadeBit  = (ModbusAddress % 100) / 10;
+    UnitBit    = ModbusAddress % 10;
+
+    if(DecadeBit > 5)
+        DecadeBit = 5;
+
+    if(UnitBit > 4)
+        UnitBit = 4;
+
+    ModbusAddress = HundredBit*100 + DecadeBit*10 + UnitBit;
+    return ModbusAddress;
+}
+
+void __modbus_widget_add_key(void)
+{
+    uint16_t Address = get_data_center_info()->DeviceParameter.GatewayAddress;
+    uint8_t HundredBit, DecadeBit, UnitBit;
+
+    HundredBit = Address / 100;
+    DecadeBit  = (Address % 100) / 10;
+    UnitBit    = Address % 10;
+
+    switch(ParameterTable[FocusWidget.Column].CurrentIndex)
+    {
+        case 2: // 调整百位
+            HundredBit = (HundredBit + 1) % 3;
+            break;
+
+        case 1: // 调整十位
+            if(HundredBit == 2)
+                DecadeBit = (DecadeBit + 1) % 6;
+            else
+                DecadeBit = (DecadeBit + 1) % 10;
+            break;
+
+        case 0: //调整个位
+            if(HundredBit == 2 && DecadeBit == 5)
+                UnitBit = (UnitBit + 1) % 5;
+            else
+                UnitBit = (UnitBit + 1) % 10;
+            break;
+    }
+
+    Address = HundredBit*100 + DecadeBit*10 + UnitBit;
+
+    // 检查地址合法并保存
+    Address = check_address(Address);
+    get_data_center_info()->DeviceParameter.GatewayAddress = Address;
+}
+
+void __modbus_baudrate_add_key(void)
+{
+    uint32_t Baud = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+
+    switch(Baud)
+    {
+        case 2400:
+            Baud = 4800;
+            break;
+        case 4800:
+            Baud = 9600;
+            break;
+        case 9600:
+            Baud = 115200;
+            break;
+        case 115200:
+            Baud = 2400;
+            break;
+        default:
+            Baud = 9600;
+            break;
+    }
+
+    get_data_center_info()->DeviceParameter.GatewayBaudrate = Baud;
+}
+
+void _device_setting_page_add_key(void *parameter)
+{
+    if(FocusWidget.Type == WIDGET_TITLE)
+    {
+        select_title_widget(FocusWidget.ID, COLOR_BLACK);
+        FocusWidget.ID = (FocusWidget.ID == 2)? 0 : (FocusWidget.ID + 1);
+        FocusWidget.Column = (FocusWidget.Column == 2)? 0 : (FocusWidget.Column + 1);
+        select_title_widget(FocusWidget.ID, COLOR_GREEN);
+    }
+    else if(FocusWidget.Type == WIDGET_PARAMETER)
+    {
+        switch(FocusWidget.Column)
+        {
+            case 0:
+                __modbus_widget_add_key();
+                break;
+            case 1:
+                __modbus_baudrate_add_key();
+                break;
+        }
+    }
+}
+
+void __modbus_widget_del_key(void)
+{
+    uint16_t Address = get_data_center_info()->DeviceParameter.GatewayAddress;
+    uint8_t HundredBit, DecadeBit, UnitBit;
+
+    HundredBit = Address / 100;
+    DecadeBit  = (Address % 100) / 10;
+    UnitBit    = Address % 10;
+
+    switch(ParameterTable[FocusWidget.Column].CurrentIndex)
+    {
+        case 2: // 调整百位
+            HundredBit = (HundredBit + 2) % 3;
+            break;
+
+        case 1: // 调整十位
+            if(HundredBit == 2)
+                DecadeBit = (DecadeBit + 5) % 6;
+            else
+                DecadeBit = (DecadeBit + 9) % 10;
+            break;
+
+        case 0: //调整个位
+            if(HundredBit == 2 && DecadeBit == 5)
+                UnitBit = (UnitBit + 4) % 5;
+            else
+                UnitBit = (UnitBit + 9) % 10;
+            break;
+    }
+
+    Address = HundredBit*100 + DecadeBit*10 + UnitBit;
+
+    // 检查地址合法并保存
+    Address = check_address(Address);
+    get_data_center_info()->DeviceParameter.GatewayAddress = Address;
+}
+
+void __modbus_baudrate_del_key(void)
+{
+    uint32_t Baud = get_data_center_info()->DeviceParameter.GatewayBaudrate;
+
+    switch(Baud)
+    {
+        case 2400:
+            Baud = 115200;
+            break;
+        case 4800:
+            Baud = 2400;
+            break;
+        case 9600:
+            Baud = 4800;
+            break;
+        case 115200:
+            Baud = 9600;
+            break;
+        default:
+            Baud = 9600;
+            break;
+    }
+
+    get_data_center_info()->DeviceParameter.GatewayBaudrate = Baud;
+}
+
+void _device_setting_page_del_key(void *parameter)
+{
+    if(FocusWidget.Type == WIDGET_TITLE)
+    {
+        // 上下切换选项
+        select_title_widget(FocusWidget.ID, COLOR_BLACK);
+        FocusWidget.ID = (FocusWidget.ID == 0)? 2 : (FocusWidget.ID - 1);
+        FocusWidget.Column = (FocusWidget.Column == 0)? 2 : (FocusWidget.Column - 1);
+        select_title_widget(FocusWidget.ID, COLOR_GREEN);
+    }
+    else if(FocusWidget.Type == WIDGET_PARAMETER)
+    {
+        switch(FocusWidget.Column)
+        {
+            case 0:
+                __modbus_widget_del_key();
+                break;
+            case 1:
+                __modbus_baudrate_del_key();
+                break;
+        }
+    }
+}
+
+void _device_setting_page_s1_key(void *parameter)
+{
+    if(FocusWidget.Type == WIDGET_TITLE)
+    {
+        // 标题栏切换到参数栏
+        FocusWidget.ID = ParameterTable[FocusWidget.Column].WidgetIDTable[0];
+        ParameterTable[FocusWidget.Column].CurrentIndex = 0;
+        FocusWidget.Type = WIDGET_PARAMETER;
+
+        select_parameter_widget(FocusWidget.ID);
+
+        // 使能闪烁
+        enable_widget_twinckle(ENABLE);
+    }
+    // 字控件切换闪烁
+    else if(FocusWidget.Type == WIDGET_PARAMETER)
+    {
+       if(ParameterTable[FocusWidget.Column].CurrentIndex == ParameterTable[FocusWidget.Column].SubWidgetNums - 1)
+           ParameterTable[FocusWidget.Column].CurrentIndex = 0;
+       else
+           ParameterTable[FocusWidget.Column].CurrentIndex++;
+    }
+}
+
+#define SET_PARAMETER_APH       "b[%d].aph=%d"
+#define APH_ZERO                0
+#define APH_ENTIRE              127
+
+void set_parameter_widget_aph(uint8_t Aph)
+{
+    char SendBuff[20] = {0};
+
+    rt_sprintf(SendBuff, SET_PARAMETER_APH, FocusWidget.ID, Aph);
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void _device_setting_page_s2_key(void *parameter)
+{
+    if(FocusWidget.Type == WIDGET_TITLE)
+    {
+        __jump_battery_info_page(RT_NULL);
+    }
+    else if(FocusWidget.Type == WIDGET_PARAMETER)
+    {
+        // 停止闪烁
+        enable_widget_twinckle(DISABLE);
+
+        // 强制设置为显示阶段
+        set_parameter_widget_aph(APH_ENTIRE);
+
+        // 切换到标题栏
+        FocusWidget.ID = TitleIDTable[FocusWidget.Column];
+        FocusWidget.Type = WIDGET_TITLE;
+    }
+}
+
+/********************************************************************************************/
 //更新标题栏信息 通讯状态以及软件版本号
 #define TITLE_BUTTON_SWITCH     "Tbt%d.val=%d"
 #define TITLE_VERSION_UPDATE    "Tx0.val=%d"
@@ -1370,6 +1780,15 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.add_key = _device_info_page2_add_key;
             LCDDevice.del_key = _device_info_page2_del_key;
             LCDDevice.timeout = __lcd_nop_page;
+            break;
+
+        case LCD_DEVICE_SETTING_PAGE:
+            LCDDevice.show_background = _device_setting_page_show_background;
+            LCDDevice.update_page = _device_setting_page_update_data;
+            LCDDevice.add_key = _device_setting_page_add_key;
+            LCDDevice.del_key = _device_setting_page_del_key;
+            LCDDevice.s1_key = _device_setting_page_s1_key;
+            LCDDevice.s2_key = _device_setting_page_s2_key;
             break;
 
         default:
