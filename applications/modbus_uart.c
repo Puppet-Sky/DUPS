@@ -53,7 +53,7 @@ static uint16_t __modbus_rec_one_frame_data(const void* data_buf,
         if (ret <= 0)
         {
             /* 在10ms内没有接收到数据认为接收完一帧数据 */
-            if (rt_tick_get() - pause_time > 100)
+            if (rt_tick_get() - pause_time > 200)
             {
                 break;
             }
