@@ -12,7 +12,7 @@
 
 #include <stm32f1xx_hal.h>
 
-#define UPDATE_FLAG_ADDRESS            (0x8000000 + (0x800 * 19))         //保存在页
+#define UPDATE_FLAG_ADDRESS            (0x8000000 + (0x800 * 126))         //保存在页
 #define UPDATE_APPLICATION_ADDRESS            (0x8000000 + (0x800 * 20))         //bootloader 占用40K数据
 #define UPDATE_IAP_ADDRESS              (0x8000000)
 
