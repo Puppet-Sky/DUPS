@@ -277,6 +277,7 @@ void __init_power_board(void)
     rt_timer_init(&BatteryControlTimer, "DSGT", battery_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     PowerBaordInfo.ACInputEnable = ENABLE;
+    PowerBaordInfo.ACInputStatus = SET;
     PowerBaordInfo.HisACInputEnbale = ENABLE;
     PowerBaordInfo.ChargeEnable = ENABLE;
     PowerBaordInfo.DischargEnable = ENABLE;
