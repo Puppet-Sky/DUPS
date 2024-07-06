@@ -195,6 +195,13 @@ void _update_register_from_bms(void)
    ModBusData.OverchargeProtectionFailure = IS_BAT_OVERCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.OverdischargeProtectionFailure = IS_BAT_OVERDISCHARGE_FAIL_SET(Temp->abnormal_alarm);
 
+   ModBusData.TempVoltage = Temp->bat_voltage_total;
+   ModBusData.CHGCurrent = Temp->bat_charge_current;
+   ModBusData.DSGCurrent = Temp->bat_discharge_current;
+   ModBusData.TempSOC = Temp->bat_capiaity;
+   ModBusData.Res_P = Temp->insulation_resistance_Rp;
+   ModBusData.Res_N = Temp->insulation_resistance_Rn;
+
    struct SingleBattery
    {
        uint16_t Voltage;                // 单体电池的电压
@@ -203,12 +210,26 @@ void _update_register_from_bms(void)
    };
 
    struct SingleBattery *StartAddress = (struct SingleBattery  *)&(ModBusData.SingleBatteryVoltage1);
+   uint16_t MaxT, MinT, MaxV, MinV;
+   MaxT = MaxV = 0;
+   MinT = MinV = 0xFFFF;
    for(int i = 0; i < Temp->bat_num; i++)
    {
        StartAddress[i].Voltage = Temp->bat_data[i].bat_voltage_single;
        StartAddress[i].Temperature = Temp->bat_data[i].bat_temp/10;          //modbus上协议上只要整数位
        StartAddress[i].BalanceStatus = Temp->bat_data[i].bat_balance_status;
+
+       MinT = (StartAddress[i].Temperature <= MinT) ? StartAddress[i].Temperature : MinT;
+       MaxT = (StartAddress[i].Temperature > MaxT) ? StartAddress[i].Temperature : MaxT;
+
+       MinV = (StartAddress[i].Voltage <= MinV) ? StartAddress[i].Voltage : MinV;
+       MaxV = (StartAddress[i].Voltage > MaxV) ? StartAddress[i].Voltage : MaxV;
    }
+
+   ModBusData.MaxVoltage = MaxV;
+   ModBusData.MiniVoltage = MinV;
+   ModBusData.MaxTemp = MaxT;
+   ModBusData.MinTemp = MinT;
 }
 
 void _update_register_from_PB(void)
