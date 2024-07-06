@@ -195,6 +195,13 @@ void _update_register_from_bms(void)
    ModBusData.OverchargeProtectionFailure = IS_BAT_OVERCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.OverdischargeProtectionFailure = IS_BAT_OVERDISCHARGE_FAIL_SET(Temp->abnormal_alarm);
 
+   ModBusData.TempVoltage = Temp->bat_voltage_total;
+   ModBusData.TempCHGCurrent = Temp->bat_charge_current;
+   ModBusData.TempDSGCurrent =Temp->bat_discharge_current;
+   ModBusData.TempSOC = Temp->bat_capiaity;
+   ModBusData.Resistance_P = Temp->insulation_resistance_Rp;
+   ModBusData.Resistance_N = Temp->insulation_resistance_Rn;
+
    struct SingleBattery
    {
        uint16_t Voltage;                // 单体电池的电压
@@ -203,12 +210,26 @@ void _update_register_from_bms(void)
    };
 
    struct SingleBattery *StartAddress = (struct SingleBattery  *)&(ModBusData.SingleBatteryVoltage1);
+   uint16_t MaxV, MinV, MaxT, MinT;
+   MaxV = MaxT =0;
+   MinV = MinT = 0xFFFF;
+
    for(int i = 0; i < Temp->bat_num; i++)
    {
        StartAddress[i].Voltage = Temp->bat_data[i].bat_voltage_single;
        StartAddress[i].Temperature = Temp->bat_data[i].bat_temp/10;          //modbus上协议上只要整数位
        StartAddress[i].BalanceStatus = Temp->bat_data[i].bat_balance_status;
+
+       MaxV = (StartAddress[i].Voltage > MaxV) ? StartAddress[i].Voltage : MaxV;
+       MinV = (StartAddress[i].Voltage <= MinV) ? StartAddress[i].Voltage : MinV;
+       MaxT = (StartAddress[i].Temperature > MaxT) ? StartAddress[i].Temperature : MaxT;
+       MinT = (StartAddress[i].Temperature <= MinT) ? StartAddress[i].Temperature : MinT;
    }
+
+   ModBusData.MaxTemp = MaxT;
+   ModBusData.MaxVoltage = MaxV;
+   ModBusData.MiniTemp = MinT;
+   ModBusData.MiniVoltage = MinV;
 }
 
 void _update_register_from_PB(void)
@@ -279,7 +300,8 @@ void _update_register_from_inverter(void)
     extern ModbusRegisterMapping ModBusData;
     Inverter_Data_t *Temp = &get_data_center_info()->InverterData;
 
-    ModBusData.InverterOutputVoltage = Temp->OutputVoltage*10;
+    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage*1000) >> 8);
+    ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage*1000));
     ModBusData.InventerOutputFrequency = Temp->Frequency;
     ModBusData.TotalLoadPower = Temp->Power;
     ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);

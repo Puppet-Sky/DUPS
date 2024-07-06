@@ -272,7 +272,7 @@ void __init_data_center_info(void)
     ParaCRC = crc_cumulative_sum(&Temp, (uint16_t)((uint8_t *)&DataCenter.DeviceParameter.ParameterCRC - (uint8_t *)&DataCenter.DeviceParameter.DeviceNumber));
     LOG_D("Calculate CRC: 0x%04X, save CRC: 0x%04X", ParaCRC, Temp.ParameterCRC);
 
-    if(Temp.DeviceNumber == 0xFFFFFFFF)
+    if(Temp.DeviceNumber == 0xFFFFFFFF || ParaCRC != Temp.ParameterCRC)
     {
         DataCenter.DeviceParameter = DEFAULT_PARAMETER_SETTING;
         DataCenter.DeviceParameter.ParameterCRC = crc_cumulative_sum(&DataCenter.DeviceParameter,
