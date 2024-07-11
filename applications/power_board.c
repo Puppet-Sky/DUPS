@@ -93,10 +93,17 @@ void charger_control(FunctionalState State)
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
+    if((PowerBaordInfo.ChargeControlFlag & (0x0001 << ALARM_BMS_CHARGE_PROTECT_FAIL)) != 0)
+        return;
+
     if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE)
         ENABLE_BATTERY_CHARGING();
+    // 安标要求
     else
         DISABLE_BATTERY_CHARGING();
+
+    LOG_D("\r\n============>");
+    LOG_D("Charge State has Changed, previus state: %d, now state: %d", PowerBaordInfo.HisChargeEnable, PowerBaordInfo.ChargeEnable);
 
     PowerBaordInfo.HisChargeEnable = State;
 }
@@ -128,6 +135,10 @@ void inverter_control(FunctionalState State)
 {
     rt_tick_t   TimeoutTick;
     if(State == PowerBaordInfo.HisDischargEnable)
+        return;
+
+    // 当只有过放保护失效的时候不关闭输出
+    if(PowerBaordInfo.DischargeControlFlag == (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
         return;
 
     if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
@@ -164,6 +175,9 @@ void inverter_control(FunctionalState State)
                 rt_timer_start(&BatteryControlTimer);
         }
     }
+
+    LOG_D("\r\n============>");
+    LOG_D("Discharge State has Changed, previus state: %d, now state: %d", PowerBaordInfo.HisChargeEnable, PowerBaordInfo.ChargeEnable);
 
     PowerBaordInfo.HisDischargEnable = State;
 }
@@ -533,6 +547,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
         Result = reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
         break;
     case ALARM_SET:
+        LOG_D("Alarm state has setted, ALarm ID: %d", AlarmID);
         Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
         break;
     case ALARM_SET_LOCK:

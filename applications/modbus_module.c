@@ -292,6 +292,11 @@ void modbus_register_init(m_uint16_t Address, m_uint16_t Threshold)
     ModBusData.SlotChannelNums = 4;
     ModBusData.SlotControlFlag = 0xFF;
 
+    ModBusData.MaxVNum = 0;
+    ModBusData.MinVNum = 0;
+    ModBusData.OpenTempLine = 0;
+    ModBusData.OpenVolLine = 0;
+
 }
 
 

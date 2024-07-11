@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    104
+#define     POWER_BOARD_SOFTWARE_VERSION    105
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -48,7 +48,7 @@
 
 #define BMS_DEVICE_NAME         "uart5"
 
-#define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
+#define BMS_POLL_INTERVAL  (300)           //主机轮询时间间隔，单位ms
 #define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
 #define BMS_SYNC_SIZE      (4)
 #define BMS_COMM_BUF_SIZE  (256)            //BMS 通讯缓冲区大小
@@ -155,6 +155,7 @@ typedef enum
     ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
     ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
+    ALARM_BMS_SEVERE_OVERDISCHARDE,         // 电池严重过放
     ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
 
     ALARM_ALL

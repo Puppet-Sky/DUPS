@@ -105,7 +105,8 @@ void upper_analyse(void *data)
 
     // 过放报警
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+        ;
     // 当有充电电流时清除过放报警
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
@@ -118,13 +119,15 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 放电过流保护
-    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm))
+    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm) ||
+            (Pack->Data.bat_discharge_current >= 40000))
         power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
 
     // 充电过流保护
-    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm) ||
+            (Pack->Data.bat_charge_current > 10000))
         power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_UNSET);
@@ -162,7 +165,9 @@ void upper_analyse(void *data)
 
     // 电池电量低于5%时， 关闭电池输出
     else if(Pack->Data.bat_capiaity <= 5 && Pack->Data.bat_capiaity > 0)
-        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+    {
+//        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+    }
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
@@ -181,12 +186,19 @@ void upper_analyse(void *data)
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
             (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
     {
-        RunningData->FullCapFlag = SET;
+//        RunningData->FullCapFlag = SET;
+        ;
     }
     // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
     else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
     {
         RunningData->FullCapFlag = RESET;
+    }
+
+    for(int i = 0; i < Pack->Data.bat_num; i++)
+    {
+        if(Pack->Data.bat_data[i].bat_voltage_single <= 2300)
+            power_board_alarm_state_update(ALARM_BMS_SEVERE_OVERDISCHARDE, ALARM_SET);
     }
 }
 

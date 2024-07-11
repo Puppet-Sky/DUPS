@@ -40,9 +40,9 @@ typedef base_t           tick_t;                  /**< Timestamp */
 typedef int (*ModbusCallbackFunc)(m_uint16_t Register);
 
 /********************************* 每个需要MODBUS设置参数  ********************************************/
-#define MODBUS_DEFAULT_ADDRESS          251            //设备地址
+#define MODBUS_DEFAULT_ADDRESS          251           //设备地址
 
-#define MODBUS_MAX_ADDRESS              206             //Modus 最大寄存器地址
+#define MODBUS_MAX_ADDRESS              212              //Modus 最大寄存器地址
 
 //对MODBUS进行读写操作
 #define MODBUS_READ_REGISTERS       0x03
@@ -177,6 +177,11 @@ typedef struct {
     m_uint16_t MiniVoltage;                 // 最小电压
     m_uint16_t Res_P;                       // 正极绝缘电阻
     m_uint16_t Res_N;                       // 负极绝缘电阻
+    m_uint16_t MinVNum;                     // 最低电压节数
+    m_uint16_t MaxVNum;                     // 最高电压节数
+    m_uint16_t OpenVolLine;                 // 电压采集线断路
+    m_uint16_t OpenTempLine;                // 温度采集线短路
+    m_uint16_t MinVNumBlanace;              // 最低节电池均衡开关
 } ModbusRegisterMapping;
 #pragma pack()
 

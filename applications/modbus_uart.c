@@ -210,8 +210,10 @@ void _update_register_from_bms(void)
    };
 
    struct SingleBattery *StartAddress = (struct SingleBattery  *)&(ModBusData.SingleBatteryVoltage1);
-   uint16_t MaxT, MinT, MaxV, MinV;
-   MaxT = MaxV = 0;
+   uint16_t MaxT, MinT, MaxV, MinV, MinVNum, MaxVNum, OpenTempLine, OpenVolLine, BlanaceSwitch;
+   uint32_t TempLine = ((Temp->temp_line_open2 << 16) | Temp->temp_line_open1);
+   uint32_t VoltageLine = ((Temp->bat_line_open2 << 16) | Temp->bat_line_open1);
+   MaxT = MaxV = MinVNum = MaxVNum = OpenTempLine = OpenVolLine = BlanaceSwitch = 0;
    MinT = MinV = 0xFFFF;
    for(int i = 0; i < Temp->bat_num; i++)
    {
@@ -222,14 +224,41 @@ void _update_register_from_bms(void)
        MinT = (StartAddress[i].Temperature <= MinT) ? StartAddress[i].Temperature : MinT;
        MaxT = (StartAddress[i].Temperature > MaxT) ? StartAddress[i].Temperature : MaxT;
 
-       MinV = (StartAddress[i].Voltage <= MinV) ? StartAddress[i].Voltage : MinV;
-       MaxV = (StartAddress[i].Voltage > MaxV) ? StartAddress[i].Voltage : MaxV;
+//       MinV = (StartAddress[i].Voltage <= MinV) ? StartAddress[i].Voltage : MinV;
+//       MaxV = (StartAddress[i].Voltage > MaxV) ? StartAddress[i].Voltage : MaxV;
+
+       if(StartAddress[i].Voltage <= MinV)
+       {
+           MinV = StartAddress[i].Voltage;
+           MinVNum = i + 1;
+           BlanaceSwitch = StartAddress[i].BalanceStatus;
+       }
+
+       if(StartAddress[i].Voltage > MaxV)
+       {
+           MaxV = StartAddress[i].Voltage;
+           MaxVNum = i + 1;
+       }
+   }
+
+   for(int i = 0; i < Temp->bat_num; i++)
+   {
+       if(TempLine & (0x0001 << i))
+           OpenTempLine = i+1;
+
+       if(VoltageLine & (0x0001 << i))
+           OpenVolLine = i+1;
    }
 
    ModBusData.MaxVoltage = MaxV;
    ModBusData.MiniVoltage = MinV;
    ModBusData.MaxTemp = MaxT;
    ModBusData.MinTemp = MinT;
+   ModBusData.MaxVNum = MaxVNum;
+   ModBusData.MinVNum = MinVNum;
+   ModBusData.OpenTempLine = OpenTempLine;
+   ModBusData.OpenVolLine = OpenVolLine;
+   ModBusData.MinVNumBlanace = BlanaceSwitch;
 }
 
 void _update_register_from_PB(void)
