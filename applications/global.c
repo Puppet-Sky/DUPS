@@ -306,7 +306,7 @@ void save_device_parameter(void)
  */
 rt_err_t set_alarm_state(Power_Board_Alarm_t Alarm)
 {
-    if(Alarm->AlarmFlag == ALARM_SET_LOCK)
+    if(Alarm->AlarmFlag == ALARM_SET_LOCK || Alarm->AlarmFlag == ALARM_SET)
         return RT_EOK;
 
     // 报警次数+1

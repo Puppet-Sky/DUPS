@@ -75,6 +75,10 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     BMS_Data_t *CenterData = &get_data_center_info()->BMSData;
     rt_event_t Event = get_synch_data_event();
 
+    // 处理温度采集线断线跳变问题
+//    Data->temp_line_open1 |= CenterData->temp_line_open1;
+//    Data->temp_line_open2 |= CenterData->temp_line_open2;
+
     *CenterData = *Data;
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
@@ -87,12 +91,16 @@ void upper_analyse(void *data)
     Device_Saving_Parameter_t DeviceData = get_data_center_info()->DeviceParameter;
     Device_Running_Parameter_t *RunningData = &get_data_center_info()->RunningParameter;
 
+//    Pack->Data.bat_data[31].bat_voltage_single = 3359;
+//    Pack->Data.bat_line_open1 &= ~(0x0001 << 15);
+
     // 向data center 更新数据
     update_data_center_from_bms(&Pack->Data);
 
     // 过充报警
     if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
+//        ;
     else if(Pack->Data.bat_discharge_current > 1000)
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
@@ -105,8 +113,8 @@ void upper_analyse(void *data)
 
     // 过放报警
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
-        ;
+        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+//        ;
     // 当有充电电流时清除过放报警
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
@@ -197,8 +205,11 @@ void upper_analyse(void *data)
 
     for(int i = 0; i < Pack->Data.bat_num; i++)
     {
-        if(Pack->Data.bat_data[i].bat_voltage_single <= 2300)
-            power_board_alarm_state_update(ALARM_BMS_SEVERE_OVERDISCHARDE, ALARM_SET);
+        if(Pack->Data.bat_data[i].bat_voltage_single <= 2300 &&
+                (Pack->Data.bat_line_open1 ==0 && Pack->Data.bat_line_open2 == 0))
+            ;
+//            power_board_alarm_state_update(ALARM_BMS_SEVERE_OVERDISCHARDE, ALARM_SET);
+
     }
 }
 
@@ -372,7 +383,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     }
     slv_hdr = (BMSPackHeader_t *)BMS_comm_buff;
 
-    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
+//    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
 
     if(slv_hdr->FrameHead != BMS_FRAME_HEAD && slv_hdr->Command != cmd)
     {

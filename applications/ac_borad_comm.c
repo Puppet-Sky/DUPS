@@ -8,6 +8,8 @@
  * 2024-05-23     18197       the first version
  */
 #include "global.h"
+#include "drv_pin.h"
+#include "board.h"
 #include "communication.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
@@ -232,14 +234,33 @@ rt_err_t analyse_poll_data_pack(void)
 
         ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
-//        ACData->OutputControlFlag = Pack->ACControlFlag;
 
+        uint32_t ToltalCurrent = 0;
+        for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
+            ToltalCurrent += ACData->OutputChannel[i].ACCurrent;
+
+        if(ToltalCurrent >= 180000)
+        {
+            rt_event_t RecEvent = get_synch_data_event();
+            get_data_center_info()->ACData.OutputControlFlag = 0x00;
+            rt_event_send(RecEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
+
+        }
+
+//        for(int i = 0; i < 3; i++)
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
 
-//            if(ACData->OutputChannel[i].ACVoltage == 0)
-//                power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+            if(ACData->OutputChannel[i].ACVoltage <= 500000)
+            {
+                if(gpio_read_output(INVERT_RC) == GPIO_PIN_SET)
+                {
+                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+                    break;
+                }
+
+            }
         }
 
         // 更新AC板数据
@@ -454,11 +475,11 @@ void ac_thread_entery(void *parameter)
     ac_board_set_device(ACB_DEVICE_NAME);
 
     // 等待交流板启动完成
-    rt_thread_delay(1000);
+    rt_thread_delay(10000);
 
     ac_board_init();
 
-    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 1000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
     rt_timer_start(&ACPollTimer);
     while(1)
     {

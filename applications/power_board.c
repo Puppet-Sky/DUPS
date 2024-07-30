@@ -119,14 +119,15 @@ void battery_timeout_func(void *parameter)
 {
     if(PowerBaordInfo.DischargEnable == ENABLE)
     {
+        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
         gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET);
         // 需要延迟打开
-        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+
     }
     else
     {
-        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
         gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
     }
 
 }
@@ -138,8 +139,8 @@ void inverter_control(FunctionalState State)
         return;
 
     // 当只有过放保护失效的时候不关闭输出
-    if(PowerBaordInfo.DischargeControlFlag == (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
-        return;
+//    if(PowerBaordInfo.DischargeControlFlag == (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
+//        return;
 
     if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
     {
@@ -276,12 +277,14 @@ ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
 ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
 ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
 ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
+ALARAM_SETTING_MAPPING(10, 60000),          // 设备休眠
 ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
 ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
 ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
+ALARAM_SETTING_MAPPING(1, 60000),           // 严重过放保护
 ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
 };
 

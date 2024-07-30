@@ -171,8 +171,8 @@ typedef struct {
     m_uint16_t CHGCurrent;                 // 充电电流
     m_uint16_t DSGCurrent;                 // 放电电流
     m_uint16_t TempSOC;                     // SOC
-    m_uint16_t MaxTemp;                     // 最大温度
-    m_uint16_t MinTemp;                     // 最低温度
+    m_int16_t MaxTemp;                     // 最大温度
+    m_int16_t MinTemp;                     // 最低温度
     m_uint16_t MaxVoltage;                  // 最大电压
     m_uint16_t MiniVoltage;                 // 最小电压
     m_uint16_t Res_P;                       // 正极绝缘电阻

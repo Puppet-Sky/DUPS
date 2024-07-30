@@ -16,6 +16,7 @@
 #include "board.h"
 #include "BMS.h"
 #include "output_slot.h"
+#include "power_board.h"
 
 #define LCD_PAGE_UPDATE_TICK_INTERVAL       1000
 
@@ -196,12 +197,6 @@ void _battery_info_page_func_key(void *parameter)
     lcd_page_switch(LCD_MENU_PAGE);
 }
 
-void _battery_info_page_s1_key(void *paramter)
-{
-    ;
-}
-
-
 char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "低电量状态", "电池充电受控", "电池放电受控", "电池充放电受控",
         "电池充电报警", "电池放电报警", "电池故障"};
 void __battery_info_page_update_devcie_status(void)
@@ -245,6 +240,75 @@ void _battery_info_page_update_data(void *parameter)
     {
         rt_sprintf(SendBuff, INFO_PAGE_UPDATE_FORMATE, BATTERY_INFO_PAGE_I, i, UpdateData[i]);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+}
+
+void __enter_sleep_mode(void)
+{
+    char SendBuff[30] = {0};
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 关闭逆变器输出
+    power_board_alarm_state_update(ALARM_DEVICE_SLEEP_MODE, ALARM_SET);
+
+    get_data_center_info()->OutputSlotData.ManualControlFlag = 0x00;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    // 显示屏屏幕熄灭
+    rt_sprintf(SendBuff, "dim=0");
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void __exit_sleep_mode(void)
+{
+    char SendBuff[30] = {0};
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 关闭逆变器输出
+    power_board_alarm_state_update(ALARM_DEVICE_SLEEP_MODE, ALARM_UNSET);
+
+    get_data_center_info()->OutputSlotData.ManualControlFlag = 0x0F;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    // 显示屏屏幕熄灭
+    rt_sprintf(SendBuff, "dim=100");
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+// 短路保护
+void __enter_output_short_circuit(void)
+{
+    // 报警
+    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+
+    // 关闭安全栅输出
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    get_data_center_info()->OutputSlotData.ManualControlFlag = 0x00;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+}
+
+void _battery_info_page_s1_key(void *parameter)
+{
+    static uint8_t SleepMode = 0;   //0: 正常运行；1：低功耗模式
+
+    switch(SleepMode)
+    {
+        case 0:
+            // 切换到低功耗模式
+            __enter_output_short_circuit();
+            break;
+        case 1:
+            // 切换到正常运行模式
+            __exit_sleep_mode();
+            SleepMode = 0;
+            break;
     }
 }
 
@@ -1692,6 +1756,9 @@ void __burst_event_handle(void)
     uint32_t TempFlag = get_data_center_info()->PowerBoardData.ControlFlag;
     uint32_t CurrentFlag = LCDDevice.AbnormalFlag;
     uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
+
+    // 屏蔽一些不需要的“报警”
+    NewTriggleFlag &= ~((0x0001 << ALARM_BMS_SEVERE_OVERDISCHARDE) | (0x0001 << ALARM_DEVICE_SLEEP_MODE));
 
     // 检测是否新的标志位置高了 触发突发切换
     if(NewTriggleFlag)

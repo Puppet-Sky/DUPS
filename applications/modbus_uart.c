@@ -210,11 +210,12 @@ void _update_register_from_bms(void)
    };
 
    struct SingleBattery *StartAddress = (struct SingleBattery  *)&(ModBusData.SingleBatteryVoltage1);
-   uint16_t MaxT, MinT, MaxV, MinV, MinVNum, MaxVNum, OpenTempLine, OpenVolLine, BlanaceSwitch;
+   uint16_t MaxV, MinV, MinVNum, MaxVNum, OpenTempLine, OpenVolLine, BlanaceSwitch;
+   int16_t MaxT, MinT;
    uint32_t TempLine = ((Temp->temp_line_open2 << 16) | Temp->temp_line_open1);
    uint32_t VoltageLine = ((Temp->bat_line_open2 << 16) | Temp->bat_line_open1);
    MaxT = MaxV = MinVNum = MaxVNum = OpenTempLine = OpenVolLine = BlanaceSwitch = 0;
-   MinT = MinV = 0xFFFF;
+   MinT = MinV = 0x7FFF;
    for(int i = 0; i < Temp->bat_num; i++)
    {
        StartAddress[i].Voltage = Temp->bat_data[i].bat_voltage_single;
@@ -231,13 +232,14 @@ void _update_register_from_bms(void)
        {
            MinV = StartAddress[i].Voltage;
            MinVNum = i + 1;
-           BlanaceSwitch = StartAddress[i].BalanceStatus;
+
        }
 
        if(StartAddress[i].Voltage > MaxV)
        {
            MaxV = StartAddress[i].Voltage;
            MaxVNum = i + 1;
+           BlanaceSwitch = StartAddress[i].BalanceStatus;
        }
    }
 
