@@ -16,6 +16,7 @@
 #include "board.h"
 #include "BMS.h"
 #include "output_slot.h"
+#include "power_board.h"
 
 #define LCD_PAGE_UPDATE_TICK_INTERVAL       1000
 
@@ -123,6 +124,8 @@ rt_err_t __lcd_screen_init(const char *DeviceName)
 
     LCDDevice.LCDPageFlag = 0;
     LCDDevice.AbnormalFlag = 0;
+    // 设置一个非法值
+    LCDDevice.LCDCurrentPage = LCD_ALL_PAGE;
     LCDDevice.LCDUpdateInteval = LCD_PAGE_UPDATE_TICK_INTERVAL;
 
     return RT_EOK;
@@ -1691,6 +1694,9 @@ void __burst_event_handle(void)
     uint32_t CurrentFlag = LCDDevice.AbnormalFlag;
     uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
 
+    // 屏蔽一些不需要的“报警”
+    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE));
+
     // 检测是否新的标志位置高了 触发突发切换
     if(NewTriggleFlag)
     {
@@ -1728,6 +1734,9 @@ void __init_lcd_key_function(void)
 //用于在主循环中切换页面
 void lcd_page_switch(LCDPage_e Page)
 {
+    if(LCDDevice.LCDCurrentPage == Page)
+        return;
+
     LCDDevice.add_key = __lcd_nop_page;
     LCDDevice.del_key = __lcd_nop_page;
     LCDDevice.function_key = __jump_menu_page;
@@ -1842,12 +1851,14 @@ void lcd_page_switch(LCDPage_e Page)
             break;
     }
 
+    LCDDevice.LCDCurrentPage = Page;
     LCDDevice.LCDPageSwitchFlag = RT_TRUE;
 }
 
 void LCD_thread_entery(void *parameter)
 {
     __lcd_screen_init(LCD_DEVICE_NAME);
+    __init_lcd_key_function();
     rt_event_t SendEvent = get_watchdog_event();
 
     //初始切换到主体信息界面

@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    101
+#define     POWER_BOARD_SOFTWARE_VERSION    102
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -147,6 +147,7 @@ typedef enum
     ALARM_LOW_CAPCITY,                      // 低电量状态
     ALARM_OVERDISCHARGING,                  // 放电过流
     ALARM_BMS_DISCHARGE_PROTECT,            // 放电保护
+    ALARM_DEVICE_SLEEP_MODE,                // 设备休眠模式
     ALARM_BMS_DISCHARGE_PROTECT_FAIL,       // 放电保护失效       务必保证此为最后一个
 
     // 充放电都禁止

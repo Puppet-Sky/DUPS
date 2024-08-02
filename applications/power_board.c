@@ -262,6 +262,7 @@ ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
 ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
 ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
 ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
+ALARAM_SETTING_MAPPING(10, 60000),          // 设备休眠
 ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
@@ -532,6 +533,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
         Result = reset_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
         break;
     case ALARM_SET:
+        LOG_D("Alarm state has setted, ALarm ID: %d", AlarmID);
         Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
         break;
     case ALARM_SET_LOCK:
