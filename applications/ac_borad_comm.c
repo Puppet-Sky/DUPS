@@ -193,6 +193,7 @@ rt_err_t analyse_version_pack(void)
 
         ACData->OutputControlFlag = Pack->ACControlFlag;
         ACData->OutputMaxChannelNums = Pack->ACChannelNums;
+        ACData->ACSerialConfig = Pack->ACSerial;
         ACData->ACSWState = Pack->ACSWStatus;
         ACData->ACEnableControl = ACData->ACSWState;
         RunningData->ACBoardSoftware = Pack->SoftwareVersion;

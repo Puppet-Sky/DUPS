@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    102
+#define     POWER_BOARD_SOFTWARE_VERSION    100
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -87,6 +87,17 @@
 
 #define INVERTER_SERIAL_BAUDRATE    9600
 #define INVERTER_PROCESS_BUFF_SIZE  32
+
+typedef enum
+{
+    MODE_OUT3_SERIAL1,          //  系列1(保护参数）3路
+    MODE_OUT8_SERIAL1,          //  系列1(保护参数）8路
+    MODE_OUT3_SERIAL2,          //  系列2(保护参数）3路
+    MODE_OUT8_SERIAL2,          //  系列2(保护参数）8路
+}MODE_SELECT_e;
+
+#define SERIAL1_OVERCURRENT     18000
+#define SERIAL2_OVERCURRENT     10000
 
 typedef enum
 {
@@ -214,6 +225,7 @@ typedef struct
 
     uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
     uint8_t         OutputMaxChannelNums;               // 当前AC板外接交流路数
+    uint8_t         ACSerialConfig;                     // AC板参数控制系列
 
     ACOutputData_t  OutputChannel[AB_CHANNEL_NUMS];     // 8路对外输出
 }AC_Board_Data_t;
