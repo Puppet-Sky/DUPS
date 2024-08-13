@@ -112,14 +112,16 @@ void battery_timeout_func(void *parameter)
 {
     if(PowerBaordInfo.DischargEnable == ENABLE)
     {
-        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET);
+        ENABLE_BATTERY_OUTPUT();
+
         // 需要延迟打开
-        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+        ENABLE_INVERTER_OUTPUT();
     }
     else
     {
-        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
-        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+        DISABLE_BATTERY_OUTPUT();
+
+        DISABLE_PRECHARGE_CONTROL();
     }
 
 }
@@ -135,8 +137,7 @@ void inverter_control(FunctionalState State)
         TimeoutTick = 5000;
 
 
-        ENABLE_BATTERY_OUTPUT();
-//        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+        ENABLE_PRECHARGE_CONTROL();
 
         rt_timer_stop(&BatteryControlTimer);
         rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
@@ -150,8 +151,8 @@ void inverter_control(FunctionalState State)
     else
     {
         TimeoutTick = 2500;
-        DISABLE_BATTERY_OUTPUT();
-//        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+
+        DISABLE_INVERTER_OUTPUT();
 
         // 停止前一阶段
         rt_timer_stop(&BatteryControlTimer);
