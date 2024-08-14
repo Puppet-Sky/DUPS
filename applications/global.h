@@ -288,7 +288,7 @@ typedef struct UpdateBatteryDataType
 // BMS向数据中心同步数据
 typedef struct BMS_Data
 {
-    uint16_t bat_voltage_total;    // 电池总电压(单位：0.1V)
+    uint16_t bat_voltage_total;    // 电池总电压(单位：0.001V)
     uint8_t bat_capiaity;    // 电池容量(0~100)
     uint8_t bat_health;      // 电池健康状况(0~100)
     uint16_t bat_charge_current;    //电池充电电流
@@ -297,13 +297,13 @@ typedef struct BMS_Data
     uint16_t discharge_time; // 预计放电时间(单位：min)
     uint16_t abnormal_alarm; // 异常报警
     uint16_t bat_line_open1;              // 电压采集线 1~16 开路标志
-    uint16_t bat_line_open2;              // 电压采集线 17~32 开路标志
+//    uint16_t bat_line_open2;              // 电压采集线 17~32 开路标志
     uint16_t temp_line_open1;             // 温度采集线 1~16 开路标志
-    uint16_t temp_line_open2;             // 温度采集线 17~32 开路标志
+//    uint16_t temp_line_open2;             // 温度采集线 17~32 开路标志
     uint16_t insulation_resistance_Rp;   // 正端绝缘电阻
     uint16_t insulation_resistance_Rn;   // 负端绝缘电阻
     uint8_t bat_num;         // 电池数量
-    UpdateBatteryDataType_t bat_data[32];
+    UpdateBatteryDataType_t bat_data[16];
 }BMS_Data_t;
 #pragma pack()
 

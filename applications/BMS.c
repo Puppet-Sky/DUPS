@@ -142,13 +142,13 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALRAM_BMS_OVERTEMP, ALARM_UNSET);
 
     //开路报警
-    if(Pack->Data.temp_line_open1 || Pack->Data.temp_line_open2)
+    if(Pack->Data.temp_line_open1)
         power_board_alarm_state_update(ALARM_BMS_TEMP_OPEN_CIRCUIT, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_BMS_TEMP_OPEN_CIRCUIT, ALARM_UNSET);
 
     //开路报警
-    if(Pack->Data.bat_line_open1 || Pack->Data.bat_line_open2)
+    if(Pack->Data.bat_line_open1)
         power_board_alarm_state_update(ALARM_BMS_VOLTAGE_OPEN_CIRCUIT, ALARM_SET);
     else
         power_board_alarm_state_update(ALARM_BMS_VOLTAGE_OPEN_CIRCUIT, ALARM_UNSET);

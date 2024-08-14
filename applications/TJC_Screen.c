@@ -231,7 +231,7 @@ void _battery_info_page_update_data(void *parameter)
 
 //    UpdateData[0] = PowerData.DeviceStatus;
     UpdateData[1] = BMSData.bat_capiaity;
-    UpdateData[2] = BMSData.bat_voltage_total;
+    UpdateData[2] = BMSData.bat_voltage_total/100;
     UpdateData[3] = BMSData.bat_charge_current;
     UpdateData[4] = BMSData.bat_discharge_current;
     UpdateData[5] = BMSData.insulation_resistance_Rp;
@@ -515,7 +515,6 @@ void _alarm_info_page3_update_data(void *paramter)
     char SendBuff[40] = {0};
     uint8_t BatteryNum = get_data_center_info()->BMSData.bat_num;
     uint16_t TempLine = get_data_center_info()->BMSData.temp_line_open1;
-    uint16_t TempLine2 = get_data_center_info()->BMSData.temp_line_open2;
 
     //电压开路报警  温度开路报警
     for(int i = 0; i < BatteryNum; i++)
@@ -526,12 +525,6 @@ void _alarm_info_page3_update_data(void *paramter)
             rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 0);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
-        if(TempLine2 & (1 << i))
-            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 1);
-        else
-            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 0);
-
-        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 }
 
@@ -540,7 +533,6 @@ void _alarm_info_page4_update_data(void *paramter)
     char SendBuff[40] = {0};
     uint8_t BatteryNum = get_data_center_info()->BMSData.bat_num;
     uint16_t VoltageLine = get_data_center_info()->BMSData.bat_line_open1;
-    uint16_t VoltageLine2 = get_data_center_info()->BMSData.bat_line_open2;
 
     //电压开路报警  温度开路报警
     for(int i = 0; i < BatteryNum; i++)
@@ -549,14 +541,6 @@ void _alarm_info_page4_update_data(void *paramter)
             rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 1);
         else
             rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, 0);
-        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
-
-
-        if(VoltageLine2 & (1 << i))
-            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 1);
-        else
-            rt_sprintf(SendBuff, ALARM_INFO_PAGE2_V_SWITCH, i, 0);
-
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 }
