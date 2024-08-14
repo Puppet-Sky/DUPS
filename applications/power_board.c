@@ -136,7 +136,7 @@ void inverter_control(FunctionalState State)
     {
         TimeoutTick = 5000;
 
-
+        DISABLE_INVERTER_OUTPUT();
         ENABLE_PRECHARGE_CONTROL();
 
         rt_timer_stop(&BatteryControlTimer);

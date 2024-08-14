@@ -158,8 +158,8 @@ extern "C"
 #define ENABLE_DE_RE()              gpio_write_output(RS485_RTC, SET)
 #define DISABLE_DE_RE()             gpio_write_output(RS485_RTC, RESET)
 
-#define ENABLE_INVERTER_OUTPUT()        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET)
-#define DISABLE_INVERTER_OUTPUT()       gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET)
+#define ENABLE_INVERTER_OUTPUT()        gpio_write_output(INVERT_RC, GPIO_PIN_RESET)
+#define DISABLE_INVERTER_OUTPUT()       gpio_write_output(INVERT_RC, GPIO_PIN_SET)
 
 #define ENABLE_BATTERY_OUTPUT()         gpio_write_output(BAT_CONTROL, GPIO_PIN_SET)
 #define DISABLE_BATTERY_OUTPUT()        gpio_write_output(BAT_CONTROL, GPIO_PIN_RESET)
