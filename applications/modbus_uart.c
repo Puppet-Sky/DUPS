@@ -279,7 +279,8 @@ void _update_register_from_inverter(void)
     extern ModbusRegisterMapping ModBusData;
     Inverter_Data_t *Temp = &get_data_center_info()->InverterData;
 
-    ModBusData.InverterOutputVoltage = Temp->OutputVoltage*10;
+    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage*1000) >> 8);
+    ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage*1000));
     ModBusData.InventerOutputFrequency = Temp->Frequency;
     ModBusData.TotalLoadPower = Temp->Power;
     ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);

@@ -48,8 +48,8 @@
 
 #define BMS_DEVICE_NAME         "uart5"
 
-#define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
-#define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
+#define BMS_POLL_INTERVAL  (500)           //主机轮询时间间隔，单位ms
+#define BMS_TIMEOUT_TICK   (5000)           //通讯超时时间间隔，单位ms
 #define BMS_SYNC_SIZE      (4)
 #define BMS_COMM_BUF_SIZE  (256)            //BMS 通讯缓冲区大小
 
@@ -167,7 +167,7 @@ typedef enum
     ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
     ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
-    ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
+    ALARM_BMS_COMMUNICATION_ERROR,                // BMS通讯故障          务必保证此为最后一个
 
     ALARM_ALL
 
@@ -461,6 +461,7 @@ typedef struct Device_Saving_Parameter
 #define VIRTUAL_SERIAL7_RECIEVE_EVENT       (0X0001 << 7)               // 虚拟串口7接收空闲中断
 #define VIRTUAL_SERIAL_RECIEVE_EVENTS        (VIRTUAL_SERIAL0_RECIEVE_EVENT | VIRTUAL_SERIAL1_RECIEVE_EVENT | VIRTUAL_SERIAL2_RECIEVE_EVENT | VIRTUAL_SERIAL3_RECIEVE_EVENT |\
                                               VIRTUAL_SERIAL4_RECIEVE_EVENT | VIRTUAL_SERIAL5_RECIEVE_EVENT | VIRTUAL_SERIAL6_RECIEVE_EVENT | VIRTUAL_SERIAL7_RECIEVE_EVENT)
+#define INVERTER_SEND_QUARRY_EVENT          (0x0001 << 10)               // 定时查询逆变器数据
 
 
 typedef struct Device_Event_Parameter

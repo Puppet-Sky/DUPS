@@ -79,6 +79,28 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
 
+void _update_bms_comm_status(BMS_Status_e Status)
+{
+    static rt_tick_t TimeoutTick = 0;
+
+    if(Status == BMS_NORMAL)
+    {
+        TimeoutTick = rt_tick_get();
+        get_data_center_info()->RunningParameter.BMSStatus = BMS_NORMAL;
+        power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_UNSET);
+        return;
+    }
+    else
+    {
+        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK)
+        {
+            power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_SET);
+            get_data_center_info()->RunningParameter.BMSStatus = Status;
+        }
+        // bms status状态不变
+    }
+}
+
 void upper_analyse(void *data)
 {
 
@@ -475,7 +497,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-    read_bms_version();
+    while(read_bms_version() != RT_EOK);
 
     while (1)
     {
@@ -493,7 +515,7 @@ void bms_thread_entry(void *parameter)
             BMSStatus = _gas_individual_comm(0, (uint8_t *)&BMSSendPackage, sizeof(BMSSendPackage));
 
             //更新BMS通讯标志位BMS_Status_e
-            get_data_center_info()->RunningParameter.BMSStatus = BMSStatus;
+            _update_bms_comm_status(BMSStatus);
 
             BMSTick = rt_tick_get();
         }
