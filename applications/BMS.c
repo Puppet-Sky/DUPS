@@ -92,7 +92,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
     }
     else
     {
-        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK)
+        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*50)
         {
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
@@ -467,7 +467,7 @@ rt_err_t read_bms_version(void)
     BMSVersionPack_t *RecvPack = (BMSVersionPack_t *)BMS_comm_buff;
     uint16_t RecvCRC = 0;
 
-    if(RecvPack->Head.FrameHead != BOARD_POLL_BMS_VERSION)
+    if(RecvPack->Head.Command != BOARD_POLL_BMS_VERSION)
         return RT_ERROR;
 
     RecvCRC = crc_cumulative_sum(&(RecvPack->Head.Command), 4);
@@ -477,7 +477,7 @@ rt_err_t read_bms_version(void)
         return RT_ERROR;
     }
 
-    bms.BMSVersion =RecvPack->Version;
+    get_data_center_info()->RunningParameter.BMSSoftware =RecvPack->Version;
     return RT_EOK;
 }
 
