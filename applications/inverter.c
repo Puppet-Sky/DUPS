@@ -34,7 +34,7 @@ typedef struct
 
 rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t *Data)
 {
-    int OutVolatge, OutLoad, BVoltage_int, BVoltage_f, Capcity, Temp_int, Temp_f, inputVoltage, Frequency_int, Frequency_f;
+    int OutVolatge, BVoltage_int, Temp_int, Frequency_int;
     char *Buff = (char *)PackBuff;
     char TempBuff[10] = {0};
     if(PackBuff == RT_NULL)
@@ -46,6 +46,8 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
         rt_memcpy(TempBuff, Buff + 1, 3);
         OutVolatge = atoi(TempBuff);
     }
+    else
+        return RT_ERROR;
 
     if(Buff[8] == ' ' && Buff[11] == '.' && Buff[13] == ' ')
     {
@@ -54,6 +56,8 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
         TempBuff[2] = 0;
         BVoltage_int = atoi(TempBuff)*10 + atoi(TempBuff + 3);
     }
+    else
+        return RT_ERROR;
 
     if(Buff[17] == ' ' && Buff[20] == '.' && Buff[22] == ' ')
     {
@@ -62,6 +66,8 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
         TempBuff[2] = 0;
         Temp_int = atoi(TempBuff)*10 + atoi(TempBuff + 3);
     }
+    else
+        return RT_ERROR;
 
     if(Buff[26] == ' ' && Buff[29] == '.' && Buff[31] == ' ')
     {
@@ -70,6 +76,8 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
         TempBuff[2] = 0;
         Frequency_int = atoi(TempBuff)*10 + atoi(TempBuff + 3);
     }
+    else
+        return RT_ERROR;
 
     Data->ACOutputVoltage = OutVolatge;
     Data->BatteryVoltage = BVoltage_int;
@@ -80,6 +88,7 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
     LOG_D("BatteryVoltage       : %d", Data->BatteryVoltage);
     LOG_D("OutputFrequency      : %d", Data->OutputFrequency);
     LOG_D("Temperature          : %d", Data->Temperature);
+    LOG_D("==============================================>");
 
 
     return RT_EOK;
@@ -96,13 +105,13 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             uint16_t RecvLen;
             rt_err_t Result;
             InverterData_t RecvData;
+            rt_memset(InverterProcessBuff, 0, INVERTER_PROCESS_BUFF_SIZE);
             RecvLen = wk2124_recv_packet(i, InverterProcessBuff, INVERTER_PROCESS_BUFF_SIZE, 60, 100);
 
             // 数据校验
             if(RecvLen > 0)
             {
-                rt_kprintf("Channel[%d]", i);
-                mem_printfx(" recv data: ", InverterProcessBuff, RecvLen);
+                LOG_D("Channel[%d]: %s", i, InverterProcessBuff);
             }
             else
             {
@@ -124,12 +133,12 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             InData->Power = RecvData.OutputLoad;
             InData->Temperature = RecvData.Temperature;
 
-            LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
-            LOG_D("Frequency:    %d", InData->Frequency);
-            LOG_D("OutputVoltage:    %d", InData->OutputVoltage);
-            LOG_D("PerserveData:    %d", InData->PerserveData);
-            LOG_D("Power:    %d", InData->Power);
-            LOG_D("Temperature:    %d", InData->Temperature);
+//            LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
+//            LOG_D("Frequency:    %d", InData->Frequency);
+//            LOG_D("OutputVoltage:    %d", InData->OutputVoltage);
+//            LOG_D("PerserveData:    %d", InData->PerserveData);
+//            LOG_D("Power:    %d", InData->Power);
+//            LOG_D("Temperature:    %d", InData->Temperature);
 
             rt_event_t SendEvent = get_synch_data_event();
             rt_event_send(SendEvent, SYNCH_INVERTER_EVENT);
@@ -148,9 +157,9 @@ void init_inverter(void)
 
 void _send_inverter_quarry_pack()
 {
-    uint8_t Pack[] = {'Q', '\r'};
+    uint8_t Pack[2] = {'Q', '\r'};
 
-    wk2124_send_packet(WK2124_SERIAL_PORT_1, Pack, 2, 100);
+    wk2124_send_packet(WK2124_SERIAL_PORT_2, Pack, 2, 100);
 }
 
 void _periodic_query_timeout(void *parameter)
@@ -167,18 +176,19 @@ void inverter_thread_entry(void *parameter)
     init_inverter();
 
     LOG_D("inverter thread running");
-    rt_timer_init(&PeriodicTimer, "Inver", _periodic_query_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&PeriodicTimer, "Inver", _periodic_query_timeout, RT_NULL, 3000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
     rt_timer_start(&PeriodicTimer);
     while(1)
     {
         rt_uint32_t RecEvents = 0;
 
-        if(rt_event_recv(RecvEvent, INVERTER_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 1000, &RecEvents) == RT_EOK)
+        if(rt_event_recv(RecvEvent, INVERTER_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_FOREVER, &RecEvents) == RT_EOK)
         {
             // 读取WK2124串口数据包
             if(RecEvents & VIRTUAL_SERIAL1_RECIEVE_EVENT)
             {
                 _recv_and_analyse_packet(RecEvents);
+                rt_event_recv(RecvEvent, VIRTUAL_SERIAL1_RECIEVE_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 0, RT_NULL);
             }
 
             if(RecEvents & INVERTER_SEND_QUARRY_EVENT)

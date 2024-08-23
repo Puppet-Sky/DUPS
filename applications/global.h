@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    100
+#define     POWER_BOARD_SOFTWARE_VERSION    101
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -81,12 +81,12 @@
 #define AC_COMM_BUF_SIZE        300
 
 /*-------------- Inverter 线程设置--------------*/
-#define INVERTER_THREAD_STACK_SIZE  768
+#define INVERTER_THREAD_STACK_SIZE  512
 #define INVERTER_THREAD_PRIORITY    10
 #define INVERTER_THREAD_TICK        20
 
 #define INVERTER_SERIAL_BAUDRATE    9600
-#define INVERTER_PROCESS_BUFF_SIZE  32
+#define INVERTER_PROCESS_BUFF_SIZE  64
 
 typedef enum
 {
