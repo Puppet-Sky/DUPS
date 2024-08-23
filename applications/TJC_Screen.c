@@ -555,17 +555,18 @@ void _alarm_info_page1_update_data(void *paramter)
 void _alarm_info_page2_update_data(void *paramter)
 {
     char SendBuff[40] = {0};
+    uint8_t flag[8] = {0};
     uint32_t AlarmFlag = LCDDevice.AbnormalFlag;
 
-    if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET)
+    flag[0] = IS_BIT_SET(AlarmFlag, ALARM_BMS_SEVERE_OVERDISCHARDE);
+    flag[1] = IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT);
+
+    for(int i = 0; i < 2; i++)
     {
-        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 1, 1);
+        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, i, flag[i]);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
-    else {
-        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 1, 0);
-        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
-    }
+
 
     if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET)
         LCDDevice.timeout = RT_NULL;
@@ -1758,7 +1759,7 @@ void __burst_event_handle(void)
     uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
 
     // 屏蔽一些不需要的“报警”
-    NewTriggleFlag &= ~((0x0001 << ALARM_BMS_SEVERE_OVERDISCHARDE) | (0x0001 << ALARM_DEVICE_SLEEP_MODE));
+    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE));
 
     // 检测是否新的标志位置高了 触发突发切换
     if(NewTriggleFlag)
@@ -1766,7 +1767,7 @@ void __burst_event_handle(void)
         if(IS_ENABLE_BURST_EVENT(LCDDevice.LCDGloablFlag) == DISABLE)
             return;
 
-        if(NewTriggleFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
+        if(NewTriggleFlag & ((0x0001 << ALARM_AC_SHORT_CIRCUIT) | (0x0001 << ALARM_BMS_SEVERE_OVERDISCHARDE)))
             lcd_page_switch(LCD_ALARM_INFO_PAGE2);
         else if(NewTriggleFlag & (0x0001 << ALARM_BMS_VOLTAGE_OPEN_CIRCUIT))
             lcd_page_switch(LCD_ALARM_INFO_PAGE4);

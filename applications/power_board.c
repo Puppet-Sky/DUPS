@@ -139,8 +139,8 @@ void inverter_control(FunctionalState State)
         return;
 
     // 当只有过放保护失效的时候不关闭输出
-//    if(PowerBaordInfo.DischargeControlFlag == (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
-//        return;
+    if(PowerBaordInfo.DischargeControlFlag == (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
+        return;
 
     if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
     {

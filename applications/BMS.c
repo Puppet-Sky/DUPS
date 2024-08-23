@@ -207,8 +207,8 @@ void upper_analyse(void *data)
     {
         if(Pack->Data.bat_data[i].bat_voltage_single <= 2300 &&
                 (Pack->Data.bat_line_open1 ==0 && Pack->Data.bat_line_open2 == 0))
-            ;
-//            power_board_alarm_state_update(ALARM_BMS_SEVERE_OVERDISCHARDE, ALARM_SET);
+//            ;
+            power_board_alarm_state_update(ALARM_BMS_SEVERE_OVERDISCHARDE, ALARM_SET);
 
     }
 }
