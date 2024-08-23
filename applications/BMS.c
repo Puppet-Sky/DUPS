@@ -9,8 +9,8 @@
  */
 
 #define DBG_TAG "BMS"
-//#define DBG_LVL DBG_LOG
-#define DBG_LVL DBG_INFO
+#define DBG_LVL DBG_LOG
+//#define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
 #include "board.h"
@@ -39,6 +39,15 @@ static rt_err_t bms_rx_ind(rt_device_t dev, rt_size_t size)
     /* release semaphore to let bootsh thread rx data */
     bms.rx_ind = RT_TRUE;
     return RT_EOK;
+}
+
+void __clear_device_rx_buff(rt_device_t Device)
+{
+    uint8_t RecvLen, Recv;
+
+    if(Device == RT_NULL)
+        return;
+    while((RecvLen = rt_device_read(Device, 0, &Recv, 1)) != 0);
 }
 
 
@@ -79,10 +88,9 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
 
+rt_tick_t TimeoutTick = 0;
 void _update_bms_comm_status(BMS_Status_e Status)
 {
-    static rt_tick_t TimeoutTick = 0;
-
     if(Status == BMS_NORMAL)
     {
         TimeoutTick = rt_tick_get();
@@ -97,7 +105,9 @@ void _update_bms_comm_status(BMS_Status_e Status)
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
         }
+
         // bms status状态不变
+        __clear_device_rx_buff(bms.device);
     }
 }
 
@@ -318,9 +328,9 @@ uint16_t _bms_rec_respond_msg(uint8_t *p_msg_buf, uint16_t buf_len)
         }
 
         if (wait_rec &&
-            (rt_tick_get() - start_tick > BMS_TIMEOUT_TICK))
+            (rt_tick_get() - start_tick > BMS_TIMEOUT_TICK*2))
         {
-            LOG_D("BMS rcv data timeout\n");
+            LOG_E("BMS rcv data timeout\n");
             return RT_FALSE;
         }
     }
@@ -373,7 +383,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
 
     rt_thread_delay(30);
     /* 串口接收 */
-//    rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
+    rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
     size = _bms_rec_respond_msg(BMS_comm_buff, BMS_COMM_BUF_SIZE);
     if (!size)
     {
@@ -498,6 +508,13 @@ void bms_thread_entry(void *parameter)
 
     //查询BMS版本号
     while(read_bms_version() != RT_EOK);
+
+    // 清空BMS串口接受缓冲区
+    __clear_device_rx_buff(bms.device);
+
+    // 防止第一次通讯出错立马就报警
+    bms.rx_ind = RT_FALSE;
+    TimeoutTick = rt_tick_get();
 
     while (1)
     {
