@@ -224,6 +224,7 @@ typedef struct
     uint8_t         ACOutputEnable  : 1;                // 交流输出使能                   ENABLE: 容许交流控制；DIABLE：强制关闭交流输出
 
     uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
+    uint8_t         ErrorFlag;                          // 8路对外输出状态标志       SET: 通道数据无效；RESET：通道正常
     uint8_t         OutputMaxChannelNums;               // 当前AC板外接交流路数
     uint8_t         ACSerialConfig;                     // AC板参数控制系列
 
@@ -368,7 +369,7 @@ typedef struct Device_Saving_Parameter
 #define WATCHDOG_MODBUS_EVENT               (0x0001 << 3)               // MODBUS程序运行正常
 #define WATCHDOG_INTERPRETE_EVENT           (0x0001 << 4)               // 中断事件处理线程
 
-#define WATCHDOG_ALL_EVENTS                 (WATCHDOG_MAIN_CONTROL_EVENT | WATCHDOG_BMS_EVENT | WATCHDOG_SCREEN_EVENT | WATCHDOG_INTERPRETE_EVENT)
+#define WATCHDOG_ALL_EVENTS                 (WATCHDOG_MAIN_CONTROL_EVENT | WATCHDOG_SCREEN_EVENT)
 
 /* 中断事件 */
 #define INTERRUPT_IR_K1_EVENT                (0x0001 << 0)               // 红外遥控输入线检测       DEL

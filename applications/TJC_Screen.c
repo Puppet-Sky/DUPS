@@ -72,6 +72,7 @@ typedef struct
 #define COLOR_WHITE                 0xFFFF
 #define COLOR_GREEN                 0x87E0
 #define COLOR_BLACK                 0x0000
+#define COLOR_RED                   0xF800
 
 #define LCD_BURST_EVENT_DISABLE_FLAG     (0x0001 << 0)
 
@@ -687,6 +688,7 @@ void _slot_control_info_page_s1_key(void *parameter)
 #define AC_CHANNEL_NUM_NUM              "t%d.txt=\"%d\""
 #define AC_CHANNEL_NUM_CHAR             "t%d.txt=\"未启用\""
 #define AC_CHANNEL_SWITCH               "sw%d.val=%d"
+#define AC_CHANNEL_SWITCH_ERROR         "sw%d.bco2=%d"
 #define AC_CHANNEL_VOLTAGE              "tv%d.val=%d"
 #define AC_CHANNEL_CURRENT              "tc%d.val=%d"
 #define AC_CHANNEL_TEMP                 "tt%d.val=%d"
@@ -732,7 +734,12 @@ void _show_ac_output_page1(void)
             rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 1);
         else
             rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 0);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
+        if(ACData->ErrorFlag & (0x0001 << i))
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH_ERROR, i, COLOR_RED);
+        else
+            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH_ERROR, i, COLOR_GREEN);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电压信息

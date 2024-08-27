@@ -234,14 +234,16 @@ rt_err_t analyse_poll_data_pack(void)
 
         ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
+        ACData->ErrorFlag = Pack->ErrorFlag;
 
         // 判断交流短路
+        InverterData->Power = 0;
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
 
-            // 通道没有被关闭
-            if(ACData->OutputControlFlag & (0x0001 << i))
+            // 通道没有被关闭 并且通道没有通讯故障
+            if(ACData->OutputControlFlag & (0x0001 << i) && (ACData->ErrorFlag & (0x0001 << i)) == RESET)
             {
                 if(ACData->OutputChannel[i].ACVoltage == 0)
                     power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);

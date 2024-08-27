@@ -68,6 +68,7 @@ typedef struct
 {
     PackHeader_t Head;
     uint8_t ACOutputChannel;       // AC 输出路数
+    uint8_t ErrorFlag;             // 通讯出错标志
     uint8_t ACControlFlag;         // 8路交流输出控制标志
     uint8_t ACSWControlFlag;       // AC DC 切换控制标志
     uint8_t ACState;               // 交流状态
