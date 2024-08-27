@@ -220,7 +220,7 @@ static int inverter_thread_init(void)
 
     return result;
 }
-INIT_APP_EXPORT(inverter_thread_init);
+//INIT_APP_EXPORT(inverter_thread_init);
 
 
 

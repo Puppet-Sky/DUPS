@@ -217,6 +217,7 @@ rt_err_t analyse_poll_data_pack(void)
     {
         PollData_t *Pack = (PollData_t *)COMM_comm_buff;
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+        Inverter_Data_t *InverterData = &get_data_center_info()->InverterData;
         rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->ACSWControlFlag == RESET) ? RESET : SET;
@@ -233,19 +234,28 @@ rt_err_t analyse_poll_data_pack(void)
 
         ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
-//        ACData->OutputControlFlag = Pack->ACControlFlag;
 
+        // 判断交流短路
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
 
-//            if(ACData->OutputChannel[i].ACVoltage == 0)
-//                power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+            // 通道没有被关闭
+            if(ACData->OutputControlFlag & (0x0001 << i))
+            {
+                if(ACData->OutputChannel[i].ACVoltage == 0)
+                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+
+                InverterData->OutputVoltage = (uint8_t)(ACData->OutputChannel[i].ACVoltage/10000); //单位V
+                InverterData->Power += (uint16_t)(ACData->OutputChannel[i].ACPower/10000);     // 单位W
+            }
         }
 
         // 更新AC板数据
         SendEvent = get_synch_data_event();
-        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
+        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT | SYNCH_INVERTER_EVENT);
+
+        // 更新对外输出数据
 
         return RT_EOK;
     }
@@ -459,7 +469,7 @@ void ac_thread_entery(void *parameter)
 
     ac_board_init();
 
-    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
     rt_timer_start(&ACPollTimer);
     while(1)
     {
