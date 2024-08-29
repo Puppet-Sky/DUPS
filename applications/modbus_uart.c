@@ -180,7 +180,7 @@ void _update_register_from_bms(void)
    extern ModbusRegisterMapping ModBusData;
    BMS_Data_t *Temp = &get_data_center_info()->BMSData;
 
-   ModBusData.BatteryTotalVoltage = Temp->bat_voltage_total;
+   ModBusData.BatteryTotalVoltage = Temp->bat_voltage_total / 100;
    ModBusData.BatteryCapacity = Temp->bat_capiaity;
    ModBusData.BatteryChargeCurrent = Temp->bat_charge_current;
    ModBusData.EstimatedChargeTime = Temp->charge_time;
