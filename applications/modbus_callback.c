@@ -137,11 +137,11 @@ ModbusCallback CallbackAccess[10] = {
         {27,    modbus_bms_ota_callback},                       // BMS板远程升级
         {28,    modbus_discharge_threshold_callback},           // 设置维护放电截止电量
         {29,    modbus_MC_callback},                            // 设置维护放电
-        {30,    modbus_output_control_callback},                // 设置对外输出功能
-        {34,    modbus_battery_charge_control_callback},        // 设置充电控制功能
-        {35,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
-        {37,    modbus_ac_outout_control_callback},                // 设置交流对外输出控制功能
-        {79,    modbus_slot_control_callback},                  // 设置安全栅输出控制功能
+        {31,    modbus_output_control_callback},                // 设置对外输出功能
+        {35,    modbus_battery_charge_control_callback},        // 设置充电控制功能
+        {36,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
+        {38,    modbus_ac_outout_control_callback},                // 设置交流对外输出控制功能
+        {80,    modbus_slot_control_callback},                  // 设置安全栅输出控制功能
 };
 
 
