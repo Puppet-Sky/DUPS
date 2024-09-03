@@ -28,11 +28,11 @@ ModbusRegisterMapping ModBusData;                               //MODBUS寄存�
 #define BATTERY_DEVICE_TOTAL_SIZE               3          // 一个寄存器占13个地址
 
 #define OUTPUT_CHANNEL_NUM                      8
-#define OUTPUT_CHANNEL_STARTADDRESS             38
+#define OUTPUT_CHANNEL_STARTADDRESS             39
 #define OUTPUT_CHANNEL_TOTAL_SIZE               5
 
 #define SLOT_CHANNEL_NUM                        8
-#define SLOT_CHANNEL_STARTADDRESS               80
+#define SLOT_CHANNEL_STARTADDRESS               81
 #define SLOT_CHANNEL_TOTAL_SIZE                 2
 
 #define SENSOR_DEVICE_PULL_INFO_START_ADDRESS   101        // 第一个传感器轮询数据起始地址
@@ -108,8 +108,8 @@ RegisterMapping ModbusMapping1[] = {
 #define MAPPING2_SATRT_ADDRESS      37
 #define MAPPING2_END_ADDRESS        100
 RegisterMapping ModbusMapping2[] = {
-        {36,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 交流输出路数 - 只读
-        {37,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 交流输出控制 - 只读
+        {37,    offsetof(ModbusRegisterMapping, ACOutputChannelNums),    READ_ONLY},     // 交流输出路数 - 只读
+        {38,    offsetof(ModbusRegisterMapping, ACOutputControlFlag),    READ_WRITE},     // 交流输出控制 - 只读
         OUTPUT_CHANNEL_MAPPING(1),
         OUTPUT_CHANNEL_MAPPING(2),
         OUTPUT_CHANNEL_MAPPING(3),
@@ -118,8 +118,8 @@ RegisterMapping ModbusMapping2[] = {
         OUTPUT_CHANNEL_MAPPING(6),
         OUTPUT_CHANNEL_MAPPING(7),
         OUTPUT_CHANNEL_MAPPING(8),
-        {77,    offsetof(ModbusRegisterMapping, SlotChannelNums),    READ_ONLY},        // 安全栅输出路数 - 只读
-        {78,    offsetof(ModbusRegisterMapping, SlotControlFlag),    READ_WRITE},       // 安全栅输出控制 - 读写
+        {79,    offsetof(ModbusRegisterMapping, SlotChannelNums),    READ_ONLY},        // 安全栅输出路数 - 只读
+        {80,    offsetof(ModbusRegisterMapping, SlotControlFlag),    READ_WRITE},       // 安全栅输出控制 - 读写
         SLOT_CHANNEL_MAPPING(1),
         SLOT_CHANNEL_MAPPING(2),
         SLOT_CHANNEL_MAPPING(3),
@@ -128,7 +128,7 @@ RegisterMapping ModbusMapping2[] = {
         SLOT_CHANNEL_MAPPING(6),
         SLOT_CHANNEL_MAPPING(7),
         SLOT_CHANNEL_MAPPING(8),
-        {97, offsetof(ModbusRegisterMapping, Reserved4),    READ_ONLY}
+        {97, offsetof(ModbusRegisterMapping, Reserved4),    READ_WRITE}
 
 };
 

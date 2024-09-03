@@ -129,6 +129,12 @@ int modbus_slot_control_callback(m_uint16_t RegisterData)
 
     return 0;
 }
+int modbus_capacity_self_test(m_uint16_t RegisterData)
+{
+    extern ModbusRegisterMapping ModBusData;
+    ModBusData.Reserved4[0] = 0;
+    return 0;
+}
 
 /******************************************************************************/
 ModbusCallback CallbackAccess[10] = {
