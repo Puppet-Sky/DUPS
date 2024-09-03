@@ -60,6 +60,13 @@ typedef struct Power_Baord_Info
 } Power_Baord_Info_t;
 #pragma pack()
 
+#define IS_MAINTAIN_DISCHARGE_SET()             (PowerBaordInfo.MaintainDischargeFlag == SET)       // 是否设置维护放电
+#define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
+#define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
+#define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
+#define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
+
+
 Power_Baord_Info_t PowerBaordInfo;
 struct rt_timer TempSampleTimer;
 SampleBuff TempData[ADC1_CHANNEL_CNT];
@@ -93,7 +100,7 @@ void charger_control(FunctionalState State)
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
-    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE)
+    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
         ENABLE_BATTERY_CHARGING();
     else
         DISABLE_BATTERY_CHARGING();
@@ -579,7 +586,12 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 void slot_control_update(void)
 {
     // 只控制前四路
-    uint8_t ControlFlag = (get_data_center_info()->OutputSlotData.ManualControlFlag  & 0x0F);
+    Output_Slot_Data_t *Data = &get_data_center_info()->OutputSlotData;
+    uint8_t ControlFlag;
+    if(Data->SlotOutputEnable == ENABLE)
+        ControlFlag = (Data->OutputControlFlag  & 0x0F);
+    else
+        ControlFlag = 0x00;
 
     for(int i = 0; i < MAX_SLOT_NUM; i++)
     {
@@ -644,11 +656,6 @@ void event_interrupt_handle(void)
 }
 
 // 状态机为 NORMAL时的状态切换函数
-#define IS_MAINTAIN_DISCHARGE_SET()             (PowerBaordInfo.MaintainDischargeFlag == SET)       // 是否设置维护放电
-#define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
-#define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
-#define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
-#define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
 
 #if 0
 void power_baord_state_normal_transform(void)
@@ -781,7 +788,8 @@ void power_baord_state_normal_transform(void)
             PowerBaordInfo.ChargeEnable = DISABLE;
         }
 
-        else if(IS_BATTERY_FULL_SET())
+        // 当电池充满后且检测到交流输入时，设置为外部供电状态
+        else if(IS_BATTERY_FULL_SET() && IS_AC_INPUT_ENABLE())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
             PowerBaordInfo.ChargeEnable = DISABLE;

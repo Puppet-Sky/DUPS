@@ -42,7 +42,7 @@ typedef int (*ModbusCallbackFunc)(m_uint16_t Register);
 /********************************* 每个需要MODBUS设置参数  ********************************************/
 #define MODBUS_DEFAULT_ADDRESS          251            //设备地址
 
-#define MODBUS_MAX_ADDRESS              197             //Modus 最大寄存器地址
+#define MODBUS_MAX_ADDRESS              207             //Modus 最大寄存器地址
 
 //对MODBUS进行读写操作
 #define MODBUS_READ_REGISTERS       0x03
@@ -127,7 +127,7 @@ typedef struct {
     m_uint16_t Address;                     // 地址号
     m_uint16_t ProgramVersion;              // 程序版本号
     m_uint16_t UpsId[6];                    // UPS ID，每个ID占用两个字节
-    m_uint16_t InverterOutputVoltage;       // 逆变器输出电压
+    m_uint16_t InverterOutputVoltage[2];       // 逆变器输出电压
     m_uint16_t OutputMode;                  // 输出模式
     m_uint16_t InventerOutputFrequency;     // 逆变器输出频率
     m_uint16_t TotalLoadCurrent;            // 负载侧总电流
@@ -163,9 +163,22 @@ typedef struct {
     m_uint16_t SlotControlFlag;             // 安全栅输出控制
     SLOT_OUTPUT_CONFIG;
 
-    m_uint16_t Reserved4[5];                // 保留
+    m_uint16_t Reserved4[4];                // 保留
 
     SINGLE_BATTERY_CONFIG;
+
+    m_uint16_t TempVoltage;
+
+    m_uint16_t TempCHGCurrent;
+    m_uint16_t TempDSGCurrent;
+    m_uint16_t TempSOC;
+    m_uint16_t MaxTemp;
+    m_uint16_t MiniTemp;
+    m_uint16_t MaxVoltage;
+    m_uint16_t MiniVoltage;
+    m_uint16_t Resistance_P;
+    m_uint16_t Resistance_N;
+
 } ModbusRegisterMapping;
 #pragma pack()
 
