@@ -782,7 +782,8 @@ void power_baord_state_normal_transform(void)
             PowerBaordInfo.ChargeEnable = DISABLE;
         }
 
-        else if(IS_BATTERY_FULL_SET())
+        // 当电池充满后且检测到交流输入时，设置为外部供电状态
+        else if(IS_BATTERY_FULL_SET() && IS_AC_INPUT_ENABLE())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
             PowerBaordInfo.ChargeEnable = DISABLE;
