@@ -41,6 +41,15 @@ static rt_err_t bms_rx_ind(rt_device_t dev, rt_size_t size)
     return RT_EOK;
 }
 
+void __clear_device_rx_buff(rt_device_t Device)
+{
+    uint8_t RecvLen, Recv;
+
+    if(Device == RT_NULL)
+        return;
+    while((RecvLen = rt_device_read(Device, 0, &Recv, 1)) != 0);
+}
+
 
 /*@} end of gas sensors Functions */
 
@@ -77,6 +86,29 @@ void update_data_center_from_bms(BMS_Data_t *Data)
 
     *CenterData = *Data;
     rt_event_send(Event, SYNCH_BMS_EVENT);
+}
+
+rt_tick_t TimeoutTick = 0;
+void _update_bms_comm_status(BMS_Status_e Status)
+{
+    if(Status == BMS_NORMAL)
+    {
+        TimeoutTick = rt_tick_get();
+        get_data_center_info()->RunningParameter.BMSStatus = BMS_NORMAL;
+        power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_UNSET);
+        return;
+    }
+    else
+    {
+        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*50)
+        {
+            power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
+            get_data_center_info()->RunningParameter.BMSStatus = Status;
+        }
+
+        // bms status状态不变
+        __clear_device_rx_buff(bms.device);
+    }
 }
 
 void upper_analyse(void *data)
@@ -351,7 +383,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
 
     rt_thread_delay(30);
     /* 串口接收 */
-//    rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
+    rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
     size = _bms_rec_respond_msg(BMS_comm_buff, BMS_COMM_BUF_SIZE);
     if (!size)
     {
@@ -445,7 +477,7 @@ rt_err_t read_bms_version(void)
     BMSVersionPack_t *RecvPack = (BMSVersionPack_t *)BMS_comm_buff;
     uint16_t RecvCRC = 0;
 
-    if(RecvPack->Head.FrameHead != BOARD_POLL_BMS_VERSION)
+    if(RecvPack->Head.Command != BOARD_POLL_BMS_VERSION)
         return RT_ERROR;
 
     RecvCRC = crc_cumulative_sum(&(RecvPack->Head.Command), 4);
@@ -455,7 +487,7 @@ rt_err_t read_bms_version(void)
         return RT_ERROR;
     }
 
-    bms.BMSVersion =RecvPack->Version;
+    get_data_center_info()->RunningParameter.BMSSoftware =RecvPack->Version;
     return RT_EOK;
 }
 
@@ -475,7 +507,14 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-    read_bms_version();
+    while(read_bms_version() != RT_EOK);
+
+    // 清空BMS串口接受缓冲区
+    __clear_device_rx_buff(bms.device);
+
+    // 防止第一次通讯出错立马就报警
+    bms.rx_ind = RT_FALSE;
+    TimeoutTick = rt_tick_get();
 
     while (1)
     {
@@ -493,7 +532,7 @@ void bms_thread_entry(void *parameter)
             BMSStatus = _gas_individual_comm(0, (uint8_t *)&BMSSendPackage, sizeof(BMSSendPackage));
 
             //更新BMS通讯标志位BMS_Status_e
-            get_data_center_info()->RunningParameter.BMSStatus = BMSStatus;
+            _update_bms_comm_status(BMSStatus);
 
             BMSTick = rt_tick_get();
         }

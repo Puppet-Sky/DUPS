@@ -130,12 +130,12 @@ int ads7142_init(i2c_struct_t port)
         return ERROR;
 
     //Select the Low Power Oscillator or high speed oscillator
-    res |= ads7142_register_single_write(port, ADS7142_REG_OSC_SEL, ADS7142_VAL_OSC_SEL_HSZ_HSO);
+    res |= ads7142_register_single_write(port, ADS7142_REG_OSC_SEL, ADS7142_VAL_OSC_SEL_HSZ_LP);
     //Confirm the oscillator selection
     res |= ads7142_register_single_read(port, ADS7142_REG_OSC_SEL, &data,1);
     LOG_D("set 0x18 = %02x\r\n", data);
 
-    if(data != ADS7142_VAL_OSC_SEL_HSZ_HSO)
+    if(data != ADS7142_VAL_OSC_SEL_HSZ_LP)
         return ERROR;
 
     //Set the minimum nCLK value for one conversion to maximize sampling speed
@@ -210,11 +210,10 @@ uint16_t Voltage_calculate(uint16_t data, uint8_t count)
     uint16_t V;
     float Vx;
 
-//    Vx = data/count*3300/4096;
-//    V = (uint16_t)(Vx*21);
-//
-//    return V;
-    return data;
+    Vx = data/count*3300/4096;
+    V = (uint16_t)(Vx*23/3);
+
+    return V;
 }
 
 
@@ -223,11 +222,10 @@ uint16_t Current_calculate(uint16_t data,uint8_t count)
     uint16_t I;
     float Ix;
 
-//    Ix = data/count*3300/4096;
-//    I = (uint16_t)(Ix/0.2);
-//
-//    return I;
-    return data;
+    Ix = data/count*3300/4096;
+    I = (uint16_t)(Ix/2);
+
+    return I;
 }
 
 
