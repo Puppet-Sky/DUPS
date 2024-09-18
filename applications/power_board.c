@@ -95,15 +95,40 @@ void update_acb_acstatus(uint8_t Flag1, uint8_t Flag2)
  * 控制充电机开关
  * @param State
  */
+struct rt_timer ChargeControlTimer;
+void charge_control_timeout_func(void *parameter)
+{
+    if(PowerBaordInfo.ChargeEnable == ENABLE)
+        ENABLE_BATTERY_CHARGING();
+    else
+        DISABLE_CHAGRE_PRE_CONTROL();
+}
+
 void charger_control(FunctionalState State)
 {
+    rt_tick_t TimeoutTick;
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
     if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
-        ENABLE_BATTERY_CHARGING();
+    {
+        TimeoutTick = 2000;
+        ENABLE_PRECHARGE_CONTROL();
+    }
     else
+    {
+        TimeoutTick = 2000;
         DISABLE_BATTERY_CHARGING();
+    }
+
+    rt_timer_stop(&ChargeControlTimer);
+    rt_timer_control(&ChargeControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
+
+    if(rt_timer_control(&ChargeControlTimer, RT_TIMER_CTRL_GET_STATE, &TimeoutTick) == RT_EOK)
+    {
+        if(TimeoutTick == RT_TIMER_FLAG_DEACTIVATED)
+            rt_timer_start(&ChargeControlTimer);
+    }
 
     PowerBaordInfo.HisChargeEnable = State;
 }
@@ -119,14 +144,15 @@ void battery_timeout_func(void *parameter)
 {
     if(PowerBaordInfo.DischargEnable == ENABLE)
     {
-        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_SET);
+        ENABLE_PRECHARGE_CONTROL();
         // 需要延迟打开
-        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
+        ENABLE_INVERTER_OUTPUT();
     }
     else
     {
-        gpio_write_output(PRECHARGE_CONTROL, GPIO_PIN_RESET);
-        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
+
+        DISABLE_PRECHARGE_CONTROL();
+        DISABLE_INVERTER_OUTPUT();
     }
 
 }
@@ -143,7 +169,6 @@ void inverter_control(FunctionalState State)
 
 
         ENABLE_BATTERY_OUTPUT();
-//        gpio_write_output(INVERT_RC, GPIO_PIN_SET);
 
         rt_timer_stop(&BatteryControlTimer);
         rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
@@ -158,7 +183,6 @@ void inverter_control(FunctionalState State)
     {
         TimeoutTick = 2500;
         DISABLE_BATTERY_OUTPUT();
-//        gpio_write_output(INVERT_RC, GPIO_PIN_RESET);
 
         // 停止前一阶段
         rt_timer_stop(&BatteryControlTimer);
@@ -283,6 +307,7 @@ ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
 void __init_power_board(void)
 {
     rt_timer_init(&BatteryControlTimer, "DSGT", battery_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
+    rt_timer_init(&ChargeControlTimer, "DSGT", charge_control_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     PowerBaordInfo.ACInputEnable = ENABLE;
     PowerBaordInfo.HisACInputEnbale = ENABLE;
