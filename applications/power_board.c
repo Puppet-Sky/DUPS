@@ -113,7 +113,7 @@ void charger_control(FunctionalState State)
     if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
     {
         TimeoutTick = 2000;
-        ENABLE_PRECHARGE_CONTROL();
+        ENABLE_CHARGE_PRE_CONTROL();
     }
     else
     {
@@ -144,7 +144,8 @@ void battery_timeout_func(void *parameter)
 {
     if(PowerBaordInfo.DischargEnable == ENABLE)
     {
-        ENABLE_PRECHARGE_CONTROL();
+        ENABLE_BATTERY_OUTPUT();
+
         // 需要延迟打开
         ENABLE_INVERTER_OUTPUT();
     }
@@ -168,7 +169,7 @@ void inverter_control(FunctionalState State)
         TimeoutTick = 5000;
 
 
-        ENABLE_BATTERY_OUTPUT();
+        ENABLE_PRECHARGE_CONTROL();
 
         rt_timer_stop(&BatteryControlTimer);
         rt_timer_control(&BatteryControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);

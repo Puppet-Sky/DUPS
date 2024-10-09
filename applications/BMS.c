@@ -102,7 +102,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
     {
         if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*50)
         {
-            power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
+//            power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
         }
 
@@ -507,7 +507,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-    while(read_bms_version() != RT_EOK);
+//    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);
