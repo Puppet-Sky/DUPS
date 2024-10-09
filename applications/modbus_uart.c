@@ -226,7 +226,7 @@ void _update_register_from_ACB(void)
     extern ModbusRegisterMapping ModBusData;
     AC_Board_Data_t *Temp = &get_data_center_info()->ACData;
 
-    ModBusData.OutputMode = (Temp->ACState == SET) ? 1 : 0;
+    ModBusData.OutputMode = (Temp->ACState == SET) ? 0 : 1;
 
     ModBusData.ACOutputChannelNums = Temp->OutputMaxChannelNums;
     ModBusData.ACOutputControlFlag = Temp->OutputControlFlag;
