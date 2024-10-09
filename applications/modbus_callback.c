@@ -139,10 +139,10 @@ int modbus_capacity_self_test(m_uint16_t RegisterData)
 /******************************************************************************/
 ModbusCallback CallbackAccess[10] = {
         {1,     modbus_address_callback},                       // 修改地址
-        {26,    modbus_main_OTA_callback},                      // 控制板远程升级
-        {27,    modbus_bms_ota_callback},                       // BMS板远程升级
-        {28,    modbus_discharge_threshold_callback},           // 设置维护放电截止电量
-        {29,    modbus_MC_callback},                            // 设置维护放电
+        {27,    modbus_main_OTA_callback},                      // 控制板远程升级
+        {28,    modbus_bms_ota_callback},                       // BMS板远程升级
+        {29,    modbus_discharge_threshold_callback},           // 设置维护放电截止电量
+        {30,    modbus_MC_callback},                            // 设置维护放电
         {31,    modbus_output_control_callback},                // 设置对外输出功能
         {35,    modbus_battery_charge_control_callback},        // 设置充电控制功能
         {36,    modbus_battery_discharge_control_callback},     // 设置放电控制功能
