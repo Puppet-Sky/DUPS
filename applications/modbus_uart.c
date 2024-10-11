@@ -194,6 +194,7 @@ void _update_register_from_bms(void)
    ModBusData.BatteryCount = Temp->bat_num;
    ModBusData.OverchargeProtectionFailure = IS_BAT_OVERCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.OverdischargeProtectionFailure = IS_BAT_OVERDISCHARGE_FAIL_SET(Temp->abnormal_alarm);
+   ModBusData.BMSVersion = get_data_center_info()->RunningParameter.BMSSoftware;
 
    ModBusData.TempVoltage = Temp->bat_voltage_total;
    ModBusData.TempCHGCurrent = Temp->bat_charge_current;
