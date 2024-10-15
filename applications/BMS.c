@@ -153,10 +153,10 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 放电过流保护
-    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
-    else
-        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
+//    if(IS_BAT_OVERDISCHARGE_CURRENT_ALARM_BIT(Pack->Data.abnormal_alarm))
+//        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_SET);
+//    else
+//        power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
 
     // 充电过流保护
 //    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
@@ -387,7 +387,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     rt_thread_delay(30);
     /* 串口接收 */
     rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
-    size = _bms_rec_respond_msg(BMS_comm_buff, BMS_COMM_BUF_SIZE);
+    size = _bms_rec_respond_msg(BMS_comm_buff, sizeof(BMSRecievePack_t));
     if (!size)
     {
         LOG_E("BMS slv do not respond\n");
