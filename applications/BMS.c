@@ -84,6 +84,9 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     BMS_Data_t *CenterData = &get_data_center_info()->BMSData;
     rt_event_t Event = get_synch_data_event();
 
+    Data->bat_charge_current = CenterData->bat_charge_current;
+    Data->bat_discharge_current = CenterData->bat_discharge_current;
+
     *CenterData = *Data;
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
@@ -156,10 +159,10 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_OVERDISCHARGING, ALARM_UNSET);
 
     // 充电过流保护
-    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
-    else
-        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_UNSET);
+//    if(IS_BAT_CHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+//        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_SET);
+//    else
+//        power_board_alarm_state_update(ALARM_OVERCHARGING, ALARM_UNSET);
 
     //低温报警
     if(IS_BAT_LOWTEMP_ALARM_SET(Pack->Data.abnormal_alarm))

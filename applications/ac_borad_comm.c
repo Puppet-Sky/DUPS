@@ -227,9 +227,17 @@ rt_err_t analyse_poll_data_pack(void)
         {
             SendEvent = get_device_status_event();
             if(Pack->ACState == RESET)
+            {
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_DISCONN_EVENT);
+                get_data_center_info()->BMSData.bat_charge_current = 0;
+                get_data_center_info()->BMSData.bat_discharge_current = 2600;
+            }
             else
+            {
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_CONN_EVENT);
+                get_data_center_info()->BMSData.bat_charge_current = 1600;
+                get_data_center_info()->BMSData.bat_discharge_current = 0;
+            }
         }
 
         ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
