@@ -119,13 +119,13 @@ int modbus_ac_outout_control_callback(m_uint16_t RegisterData)
 
 int modbus_slot_control_callback(m_uint16_t RegisterData)
 {
-    rt_event_t ReEvent  = get_synch_data_event();
+    rt_event_t ReEvent  = get_modbus_control_event();
     // 控制标志相同时不执行操作
     if((m_uint8_t)RegisterData == get_data_center_info()->OutputSlotData.OutputControlFlag)
         return 0;
 
-    get_data_center_info()->OutputSlotData.OutputControlFlag = RegisterData;
-    rt_event_send(ReEvent, SYNCH_SLOT_CONTROL_EVENT);
+    get_data_center_info()->OutputSlotData.ManualControlFlag = RegisterData;
+    rt_event_send(ReEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
 
     return 0;
 }
