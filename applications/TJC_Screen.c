@@ -677,7 +677,7 @@ void _slot_control_info_page_s1_key(void *parameter)
     // 状态切换
     ControlFlag ^= (0x0001 << SelectChannel);
 
-    get_data_center_info()->OutputSlotData.ManualControlFlag = ControlFlag;
+    get_data_center_info()->OutputSlotData.OutputControlFlag = ControlFlag;
 
     // 发送状态切换事件
     rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);

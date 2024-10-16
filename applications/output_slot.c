@@ -106,7 +106,7 @@ rt_err_t __slot_read_single(SlotID_e Slotx)
 rt_err_t slot_read(void)
 {
     rt_err_t Result = 0;
-    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.OutputControlFlag;
+//    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.OutputControlFlag;
     for(int i = 0; i < MAX_SLOT_NUM; i++)
     {
         if((OutputSlot.OutputControl & (0x0001 << i)) == 0)      //根据控制位决定是否读取该槽数据
@@ -215,10 +215,13 @@ void slot_init(void)
     Output_Slot_Data_t *SlotData = &get_data_center_info()->OutputSlotData;
 
     OutputSlot.OutputControl = 0xFFFF;
+    SlotData->SlotOutputEnable = ENABLE;
+
 
     // 初始化对应的数据中心
     SlotData->OutputChannelNums = MAX_SLOT_NUM;
     SlotData->OutputControlFlag = OutputSlot.OutputControl;
+    SlotData->HisControlFlag = SlotData->OutputControlFlag;
 
     get_data_center_info()->OutputSlotData.OutputControlFlag = OutputSlot.OutputControl;
     for(int i = 0; i < MAX_SLOT_NUM; i++)
@@ -233,7 +236,7 @@ void set_slot_control(SlotID_e Slotx)
 {
     if(Slotx >= MAX_SLOT_NUM)
         return ;
-    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.OutputControlFlag;
+//    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.HisControlFlag;
 
     // 已置位
     if(OutputSlot.OutputControl & (0x0001 << Slotx))
@@ -244,7 +247,7 @@ void set_slot_control(SlotID_e Slotx)
     // 重新初始化
     __slot_init(Slotx);
 
-    get_data_center_info()->OutputSlotData.OutputControlFlag = OutputSlot.OutputControl;
+    get_data_center_info()->OutputSlotData.HisControlFlag = OutputSlot.OutputControl;
 }
 
 
@@ -253,11 +256,11 @@ void reset_slot_control(SlotID_e Slotx)
     if(Slotx >= MAX_SLOT_NUM)
         return ;
 
-    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.OutputControlFlag;
+//    OutputSlot.OutputControl = get_data_center_info()->OutputSlotData.HisControlFlag;
     OutputSlot.OutputControl &= (~(0x0001 << Slotx));
 
     gpio_write_output(OutputSlot.Slot[Slotx].ControlPin, GPIO_PIN_SET);
     OutputSlot.Slot[Slotx].SlotStatus = SLOT_STATUS_CLOSE;
 
-    get_data_center_info()->OutputSlotData.OutputControlFlag = OutputSlot.OutputControl;
+    get_data_center_info()->OutputSlotData.HisControlFlag = OutputSlot.OutputControl;
 }

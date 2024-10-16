@@ -250,9 +250,11 @@ typedef struct
 // 输出槽采集的数据
 typedef struct Output_Slot_Data
 {
+    uint8_t     SlotOutputEnable :1;    // 是否容许安全栅对外输出
+
     uint16_t    OutputChannelNums;      // 输出路数
     uint16_t    OutputControlFlag;      // 8路本安输出控制标志, 前8位有效
-    uint16_t    ManualControlFlag;        // 手动控制标志位，手动控制时设置此标志位
+    uint16_t    HisControlFlag;         // 历史控制位
     SingleSlotData_t SingleData[MAX_OUTPUT_CHANNEL];    // 8路本安输出槽数据
 }Output_Slot_Data_t;
 

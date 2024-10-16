@@ -580,7 +580,12 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 void slot_control_update(void)
 {
     // 只控制前四路
-    uint8_t ControlFlag = (get_data_center_info()->OutputSlotData.ManualControlFlag  & 0x0F);
+    Output_Slot_Data_t *Data = &get_data_center_info()->OutputSlotData;
+    uint8_t ControlFlag;
+    if(Data->SlotOutputEnable == ENABLE)
+        ControlFlag = (Data->OutputControlFlag  & 0x0F);
+    else
+        ControlFlag = 0x00;
 
     for(int i = 0; i < MAX_SLOT_NUM; i++)
     {
