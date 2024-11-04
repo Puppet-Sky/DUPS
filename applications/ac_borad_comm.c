@@ -229,14 +229,10 @@ rt_err_t analyse_poll_data_pack(void)
             if(Pack->ACState == RESET)
             {
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_DISCONN_EVENT);
-                get_data_center_info()->BMSData.bat_charge_current = 0;
-                get_data_center_info()->BMSData.bat_discharge_current = 2600;
             }
             else
             {
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_CONN_EVENT);
-                get_data_center_info()->BMSData.bat_charge_current = 1600;
-                get_data_center_info()->BMSData.bat_discharge_current = 0;
             }
         }
 
@@ -253,8 +249,9 @@ rt_err_t analyse_poll_data_pack(void)
             // 通道没有被关闭 并且通道没有通讯故障
             if(ACData->OutputControlFlag & (0x0001 << i) && (ACData->ErrorFlag & (0x0001 << i)) == RESET)
             {
-//                if(ACData->OutputChannel[i].ACVoltage == 0)
-//                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+                if(ACData->OutputChannel[i].ACVoltage == 0)
+                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+
 
                 InverterData->OutputVoltage = (uint8_t)(ACData->OutputChannel[i].ACVoltage/10000); //单位V
                 InverterData->Power += (uint16_t)(ACData->OutputChannel[i].ACPower/10000);     // 单位W

@@ -84,9 +84,6 @@ void update_data_center_from_bms(BMS_Data_t *Data)
     BMS_Data_t *CenterData = &get_data_center_info()->BMSData;
     rt_event_t Event = get_synch_data_event();
 
-    Data->bat_charge_current = CenterData->bat_charge_current;
-    Data->bat_discharge_current = CenterData->bat_discharge_current;
-
     *CenterData = *Data;
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
