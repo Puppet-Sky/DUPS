@@ -248,7 +248,8 @@ void _update_register_from_ACB(void)
     extern ModbusRegisterMapping ModBusData;
     AC_Board_Data_t *Temp = &get_data_center_info()->ACData;
 
-    ModBusData.OutputMode = (Temp->ACState == SET) ? 0 : 1;
+    /* 当交流有输入时，需要判断ACSW开关方向 */
+    ModBusData.OutputMode = (Temp->ACState == SET) ? (Temp->ACSWState == SET ? 0 : 1) : 1;
 
     ModBusData.ACOutputChannelNums = Temp->OutputMaxChannelNums;
     ModBusData.ACOutputControlFlag = Temp->OutputControlFlag;
