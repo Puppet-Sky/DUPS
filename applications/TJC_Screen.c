@@ -228,6 +228,7 @@ void _battery_info_page_update_data(void *parameter)
     uint16_t UpdateData[10] = {0};
     BMS_Data_t  BMSData = get_data_center_info()->BMSData;
     Inverter_Data_t InveterData = get_data_center_info()->InverterData;
+    Power_Board_Data_t BoardData = get_data_center_info()->PowerBoardData;
 
 //    UpdateData[0] = PowerData.DeviceStatus;
     UpdateData[1] = BMSData.bat_capiaity;
@@ -236,9 +237,20 @@ void _battery_info_page_update_data(void *parameter)
     UpdateData[4] = BMSData.bat_discharge_current;
     UpdateData[5] = BMSData.insulation_resistance_Rp;
     UpdateData[6] = BMSData.insulation_resistance_Rn;
-    UpdateData[7] = InveterData.OutputVoltage*10;
-    UpdateData[8] = (uint16_t)(InveterData.Power * 1000.0 / InveterData.OutputVoltage);
-    UpdateData[9] = InveterData.Power;
+
+    // 当逆变器处于被关闭的状态时，数据清0
+    if(BoardData.ControlFlag & 0xFFFFFFF8)
+    {
+        UpdateData[7] = 0;
+        UpdateData[8] = 0;
+        UpdateData[9] = 0;
+    }
+    else
+    {
+        UpdateData[7] = InveterData.OutputVoltage*10;
+        UpdateData[8] = (uint16_t)(InveterData.Power * 1000.0 / InveterData.OutputVoltage);
+        UpdateData[9] = InveterData.Power;
+    }
 
     __battery_info_page_update_devcie_status();
 

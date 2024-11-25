@@ -124,16 +124,31 @@ void init_inverter(void)
     wk2124_init();
 
     // 初始化data center
-
-
-
 }
+
+struct rt_timer InverterTimer;
+
+void inverter_comm_timeout(void *parameter)
+{
+    // 更新数据到数据中心
+    Inverter_Data_t *InData = &get_data_center_info()->InverterData;
+
+    InData->BatteryVoltage = 0;
+    InData->Frequency = 0;
+    InData->OutputVoltage = 0;
+    InData->PerserveData = 0;
+    InData->Power = 0;
+    InData->Temperature = 0;
+}
+
 
 void inverter_thread_entry(void *parameter)
 {
     rt_event_t RecvEvent = get_virtual_serial_event();
 
     init_inverter();
+
+    rt_timer_init(&InverterTimer, "invertT", inverter_comm_timeout, RT_NULL, 5000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     LOG_D("inverter thread running");
 
@@ -147,6 +162,7 @@ void inverter_thread_entry(void *parameter)
             if(RecEvents & VIRTUAL_SERIAL1_RECIEVE_EVENT)
             {
                 _recv_and_analyse_packet(RecEvents);
+                rt_timer_start(&InverterTimer);
             }
         }
     }

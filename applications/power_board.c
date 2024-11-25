@@ -288,19 +288,19 @@ rt_err_t modbus_maintainous_discharge_control(FunctionalState State)
 
 struct Power_Board_Alarm DEFAULT_SETTING[ALARM_ALL] = {
 ALARAM_SETTING_MAPPING(3, 60000),           // 充电过流
-ALARAM_SETTING_MAPPING(1, 60000),           // BMS充电保护
-ALARAM_SETTING_MAPPING(1, 60000),           // 充电保护失效
+ALARAM_SETTING_MAPPING(10, 60000),           // BMS充电保护
+ALARAM_SETTING_MAPPING(10, 60000),           // 充电保护失效
 ALARAM_SETTING_MAPPING(60, 60000),          // 低电量报警
 ALARAM_SETTING_MAPPING(3, 60000),           // 放电过流
-ALARAM_SETTING_MAPPING(1, 60000),           // BMS放电保护
+ALARAM_SETTING_MAPPING(10, 60000),           // BMS放电保护
 ALARAM_SETTING_MAPPING(10, 60000),          // 设备休眠
-ALARAM_SETTING_MAPPING(1, 60000),           // 放电保护失效
+ALARAM_SETTING_MAPPING(10, 60000),           // 放电保护失效
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
 ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
 ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
-ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
+ALARAM_SETTING_MAPPING(5, 60000)            // BMS通讯故障
 };
 
 // 初始化功率板结构体
