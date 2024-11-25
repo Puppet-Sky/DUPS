@@ -104,6 +104,9 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             InData->Power = BSWAP_16(RecvData.Power);
             InData->Temperature = RecvData.Temperature;
 
+            if(InData->PerserveData & (0x01 << 2))
+                power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+
             LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
             LOG_D("Frequency:    %d", InData->Frequency);
             LOG_D("OutputVoltage:    %d", InData->OutputVoltage);
