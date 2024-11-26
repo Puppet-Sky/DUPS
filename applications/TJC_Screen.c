@@ -859,11 +859,11 @@ void _ac_output_info_page_del_key(void *parameter)
     char SendBuff[30];
 
 
-    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_BLACK);
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_BLACK);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
     ACChannelNums = (ACChannelNums + 7)%8;
-    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_GREEN);
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_GREEN);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 }
 
