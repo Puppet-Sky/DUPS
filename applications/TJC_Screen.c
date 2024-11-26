@@ -1599,10 +1599,14 @@ void _device_setting_page_s2_key(void *parameter)
 void __update_title_info(void)
 {
     char SendBuff[20] = {0};
+    uint8_t Flag = SET;
 
     Device_Running_Parameter_t Data = get_data_center_info()->RunningParameter;
 
-    rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 0, (Data.GatewayStatus == GATEWAY_NORMAL)?0:1);
+    if(rt_tick_get() - Data.GatewayTick > 30*1000)
+        Flag = RESET;
+
+    rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 0, (Flag == SET)?0:1);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
     rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 1, (Data.BMSStatus == BMS_NORMAL)?0:1);

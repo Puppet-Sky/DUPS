@@ -116,6 +116,7 @@ rt_err_t __modbus_init(const char *DeviceName)
     rt_device_control(ModBus.Device, RT_DEVICE_CTRL_CONFIG, &config);
 
     ModBus.ControlPin = RS485_RTC;
+    get_data_center_info()->RunningParameter.GatewayTick = rt_tick_get();
     DISABLE_DE_RE();
 
     return RT_EOK;
@@ -302,7 +303,7 @@ void _update_register_from_inverter(void)
     extern ModbusRegisterMapping ModBusData;
     Inverter_Data_t *Temp = &get_data_center_info()->InverterData;
 
-    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage*1000) >> 8);
+    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage*1000) >> 16);
     ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage*1000));
     ModBusData.InventerOutputFrequency = Temp->Frequency;
     ModBusData.TotalLoadPower = Temp->Power;
@@ -365,6 +366,7 @@ void modbus_thread_entry(void *parameter)
                 _modbus_poll_data();
                 // 防止串口数据二次唤醒事件
                 rt_event_recv(ReEvent, MODBUS_UPPER_POLL_DATA_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+                get_data_center_info()->RunningParameter.GatewayTick = rt_tick_get();
             }
 
             if(Recieves & MODBUS_REGISTER_BMS_UPDATE)

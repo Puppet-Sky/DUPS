@@ -14,6 +14,7 @@
 
 #include "global.h"
 #include "drv_wk2124.h"
+#include "power_board.h"
 
 
 

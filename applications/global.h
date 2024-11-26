@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    106
+#define     POWER_BOARD_SOFTWARE_VERSION    666
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -114,6 +114,7 @@ typedef enum
 typedef enum
 {
     GATEWAY_NORMAL,
+    GATEWAY_DISCONNECT,
 }Gateway_Status_e;
 
 /* ***************************************** 宏定义参数设置 结束 *************************************** */
@@ -333,7 +334,7 @@ typedef struct Device_Running_Parameter
     uint8_t     FullCapFlag;                // 电池满电标志
 
     BMS_Status_e    BMSStatus;          // BMS 状态
-    Gateway_Status_e GatewayStatus;     // 网关状态
+    rt_tick_t   GatewayTick;     // 网关状态
 }Device_Running_Parameter_t;
 
 // 设备需要进行保存的参数
