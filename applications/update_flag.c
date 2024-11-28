@@ -132,8 +132,8 @@ void JumpToApp(uint32_t app_addr)
     else
     {
         //跳转失败，没有APP程序，需要下载APP
-        LOG_I("Jump to APP failed\n");
-        save_upgrade_flag_to_flash(IAP_APP_NEED_UPGRADE);
+        LOG_I("Jump to IAP failed\n");
+//        save_upgrade_flag_to_flash(IAP_APP_NEED_UPGRADE);
 
         // 重启单片机
         JumpToApp(UPDATE_IAP_ADDRESS);

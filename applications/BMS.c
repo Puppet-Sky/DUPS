@@ -125,14 +125,14 @@ void upper_analyse(void *data)
     // 过充报警
     if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
-    else if(Pack->Data.bat_discharge_current > 1000)
+    else
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_SET);
     // 当有放电电流时清除标志
-    else if(Pack->Data.bat_discharge_current > 1000)
+    else
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 过放报警
@@ -193,8 +193,14 @@ void upper_analyse(void *data)
     }
 
     // 电池电量低于5%时， 关闭电池输出
-    else if(Pack->Data.bat_capiaity <= 5 && Pack->Data.bat_capiaity > 0)
+    else if(Pack->Data.bat_capiaity <= 5)
+    {
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+
+        // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
+        if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+            gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+    }
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
@@ -202,12 +208,12 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_CLEAR_FORCE);
     }
 
-    // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-    {
-        // 休眠或者自杀
-        ;
-    }
+//    // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
+//    else if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+//    {
+//        // 休眠或者自杀
+//        gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+//    }
 
     // 判定充满状态
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||

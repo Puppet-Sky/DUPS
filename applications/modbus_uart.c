@@ -316,8 +316,8 @@ void _main_control_ota(void)
 
     rt_thread_delay(10);
 
-//    JumpToApp(UPDATE_IAP_ADDRESS);
-    rt_hw_cpu_reset();
+    JumpToApp(UPDATE_IAP_ADDRESS);
+//    rt_hw_cpu_reset();
 }
 
 void _bms_ota(void)
