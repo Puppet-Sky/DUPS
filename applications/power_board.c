@@ -48,6 +48,7 @@ typedef struct Power_Baord_Info
     Power_Board_e DeviceStatus;             // 设备状态
     int BMSStatus;                          // BMS状态
 
+    rt_tick_t FloatChargeTick;              // 浮充状态计时器
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
@@ -319,10 +320,14 @@ void __init_power_board(void)
     PowerBaordInfo.ModbusDischargeControl = ENABLE;
     PowerBaordInfo.ChargeControlFlag = 0;
     PowerBaordInfo.DischargeControlFlag = 0;            // 将控制标志位置位后，执行对应的引脚控制
+    PowerBaordInfo.FloatChargeTick = rt_tick_get();
     // 初始化本安输出槽
     slot_init();
 
     rt_memset(PowerBaordInfo.AlarmStatus, 0, sizeof(PowerBaordInfo.AlarmStatus));
+
+    if(gpio_read_input(AC_SW_IN) == GPIO_PIN_SET)
+        maintainous_discharge_control(ENABLE);
 
     __exter_pin_control();
 
@@ -750,6 +755,50 @@ void power_baord_state_normal_transform(void)
 }
 
 #else
+void __state_transform(void)
+{
+    switch(PowerBaordInfo.DeviceStatus)
+    {
+        case POWER_BOARD_BATTERY_ERROR:
+        case POWER_BOARD_CONTROLED_CHARGE_DISCHARGE:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+            break;
+
+        case POWER_BOARD_MAINTAIN_DISCHARGE:
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ACInputEnable = DISABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            break;
+
+        case POWER_BOARD_CHARGING_ALARM:
+        case POWER_BOARD_NORMAL:
+        case POWER_BAORD_CONTROLED_CHARGE:
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            break;
+
+        case POWER_BOARD_LOW_POWER:
+        case POWER_BOARD_DISCHARGING_ALARM:
+        case POWER_BOARD_CONTROLED_DISCHARGE:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+            break;
+
+        case POWER_BOARD_CHARGE:
+        case POWER_BOARD_DISCHARG:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            break;
+        default:
+            break;
+    }
+}
+
 void power_baord_state_normal_transform(void)
 {
     Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
@@ -758,27 +807,27 @@ void power_baord_state_normal_transform(void)
     if (!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_BATTERY_ERROR;
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = DISABLE;
-        PowerBaordInfo.DischargEnable = DISABLE;
+//        PowerBaordInfo.ACInputEnable = ENABLE;
+//        PowerBaordInfo.ChargeEnable = DISABLE;
+//        PowerBaordInfo.DischargEnable = DISABLE;
         goto UPDATE;
     }
     // 充电禁止
     else if(!IS_CHARGE_CONTROL_ENABLE())
     {
-        PowerBaordInfo.ChargeEnable = DISABLE;
+//        PowerBaordInfo.ChargeEnable = DISABLE;
 
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-            PowerBaordInfo.ACInputEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
+//            PowerBaordInfo.ACInputEnable = DISABLE;
+//            PowerBaordInfo.DischargEnable = ENABLE;
         }
         else
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGING_ALARM;
-            PowerBaordInfo.ACInputEnable = ENABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
+//            PowerBaordInfo.ACInputEnable = ENABLE;
+//            PowerBaordInfo.DischargEnable = ENABLE;
         }
     }
 
@@ -794,30 +843,34 @@ void power_baord_state_normal_transform(void)
             PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
         }
 
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = ENABLE;
-        PowerBaordInfo.DischargEnable = DISABLE;
+//        PowerBaordInfo.ACInputEnable = ENABLE;
+//        PowerBaordInfo.ChargeEnable = ENABLE;
+//        PowerBaordInfo.DischargEnable = DISABLE;
 
     }
 
     // 正常状态切换
     else
     {
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = ENABLE;
-        PowerBaordInfo.DischargEnable = ENABLE;
+//        PowerBaordInfo.ACInputEnable = ENABLE;
+//        PowerBaordInfo.ChargeEnable = ENABLE;
+//        PowerBaordInfo.DischargEnable = ENABLE;
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-            PowerBaordInfo.ACInputEnable = DISABLE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
+//            PowerBaordInfo.ACInputEnable = DISABLE;
+//            PowerBaordInfo.ChargeEnable = DISABLE;
         }
 
         // 当电池充满后且检测到交流输入时，设置为外部供电状态
         else if(IS_BATTERY_FULL_SET() && IS_AC_INPUT_ENABLE())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
-            PowerBaordInfo.ChargeEnable = DISABLE;
+            if(OldStatus != PowerBaordInfo.DeviceStatus)
+            {
+//                PowerBaordInfo.ChargeEnable = DISABLE;
+                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+            }
         }
         else if(IS_AC_INPUT_ENABLE())
         {
@@ -836,24 +889,25 @@ void power_baord_state_normal_transform(void)
         if(PowerBaordInfo.ModbusDischargeControl == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_CHARGE_DISCHARGE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = DISABLE;
+//            PowerBaordInfo.ChargeEnable = DISABLE;
+//            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusDischargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_DISCHARGE;
-            PowerBaordInfo.DischargEnable = DISABLE;
+//            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BAORD_CONTROLED_CHARGE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
+//            PowerBaordInfo.ChargeEnable = DISABLE;
         }
     }
 
  UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
             {
                 PowerBaordInfo.DeviceStatusFlag = SET;
+                __state_transform();
                 __exter_pin_control();
             }
 }
@@ -925,6 +979,34 @@ void _adc_task(void)
     }
 }
 
+void __battery_float_charging(void)
+{
+    if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL)
+    {
+        if(PowerBaordInfo.ChargeEnable == ENABLE)
+        {
+            if(rt_tick_get() - PowerBaordInfo.FloatChargeTick > 60000)
+            {
+                PowerBaordInfo.ChargeEnable = DISABLE;
+                __exter_pin_control();
+
+                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+            }
+        }
+        else
+        {
+            if((rt_tick_get() - PowerBaordInfo.FloatChargeTick) > 3*60*60*1000)
+            {
+                PowerBaordInfo.ChargeEnable = ENABLE;
+                __exter_pin_control();
+
+                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+            }
+        }
+
+    }
+}
+
 /**
  * 处理中断以及实时状态更新
  */
@@ -938,6 +1020,9 @@ void _update_task(void)
 
     // 切换设备状态
     update_device_status_handle();
+
+    // 防止充电机在满电状态停止工作
+    __battery_float_charging();
 }
 
 /**
