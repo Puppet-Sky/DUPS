@@ -535,6 +535,8 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
         break;
     case ALARM_SET:
         LOG_D("Alarm state has setted, ALarm ID: %d", AlarmID);
+        gpio_write_output(USB_D_P, GPIO_PIN_SET);
+        gpio_write_output(USB_D_N, GPIO_PIN_SET);
         Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
         break;
     case ALARM_SET_LOCK:
@@ -572,6 +574,12 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
             CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
         }
+    }
+
+    if(PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.DischargeControlFlag == 0)
+    {
+        gpio_write_output(USB_D_P, GPIO_PIN_RESET);
+        gpio_write_output(USB_D_N, GPIO_PIN_RESET);
     }
 
     return RT_EOK;

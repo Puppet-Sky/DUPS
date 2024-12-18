@@ -60,6 +60,9 @@ const struct GPIO_config GPIOConfig[] =
         IIC_SETTING,
         { INVERT_RC,    GPIO_MODE_OUTPUT_PP },
         { WK2124_SCS,   GPIO_MODE_OUTPUT_PP },
+        { USB_D_P,   GPIO_MODE_OUTPUT_PP },
+        { USB_D_N,   GPIO_MODE_OUTPUT_PP },
+
 
         { WK2124_RST,   GPIO_MODE_OUTPUT_PP },
         { WK2124_IRQ,   GPIO_MODE_IT_FALLING },
@@ -230,7 +233,7 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {INVERT_RC, BAT_CONTROL, CHARGE_CONTROL, WDG};
+    char *TempReset[] = {USB_D_P, USB_D_N, INVERT_RC, BAT_CONTROL, CHARGE_CONTROL, WDG};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);
