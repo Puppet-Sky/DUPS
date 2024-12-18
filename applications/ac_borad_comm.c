@@ -245,8 +245,8 @@ rt_err_t analyse_poll_data_pack(void)
             // 通道没有被关闭 并且通道没有通讯故障
             if(ACData->OutputControlFlag & (0x0001 << i) && (ACData->ErrorFlag & (0x0001 << i)) == RESET)
             {
-//                if(ACData->OutputChannel[i].ACVoltage == 0)
-//                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+                if(ACData->OutputChannel[i].ACVoltage == 0)
+                    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
 
                 InverterData->OutputVoltage = (uint8_t)(ACData->OutputChannel[i].ACVoltage/10000); //单位V
                 InverterData->Power += (uint16_t)(ACData->OutputChannel[i].ACPower/10000);     // 单位W
