@@ -304,6 +304,7 @@ void _battery_info_page_s1_key(void *parameter)
         case 0:
             // 切换到低功耗模式
             __enter_sleep_mode();
+            SleepMode = 1;
             break;
         case 1:
             // 切换到正常运行模式
