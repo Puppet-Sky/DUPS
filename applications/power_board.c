@@ -553,9 +553,14 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 
     // 设置标志位
     if (AlarmID <= ALARM_BMS_CHARGE_PROTECT_FAIL)
+    {
         (Flag == ALARM_SET) ?
                 SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID)) :
                 CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
+
+        if(AlarmID == ALARM_BMS_CHARGE_PROTECT_FAIL)
+            SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
+    }
 
     else if (AlarmID <= ALARM_BMS_DISCHARGE_PROTECT_FAIL)
         (Flag == ALARM_SET) ?

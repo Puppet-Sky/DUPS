@@ -123,10 +123,10 @@ void upper_analyse(void *data)
     update_data_center_from_bms(&Pack->Data);
 
     // 过充报警
-    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
-    else if(Pack->Data.bat_discharge_current > 1000)
-        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
+//    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
+//    else if(Pack->Data.bat_discharge_current > 1000)
+//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
