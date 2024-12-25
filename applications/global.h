@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    109
+#define     POWER_BOARD_SOFTWARE_VERSION    110
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -109,6 +109,7 @@ typedef enum
     POWER_BOARD_CHARGING_ALARM,                  // 设备充电异常
     POWER_BOARD_DISCHARGING_ALARM,               // 设备放电异常
     POWER_BOARD_BATTERY_ERROR,                   // 设备电池故障， 充放电都不能进行
+    POWER_BOARD_FLOAT_CHARGING,                  // 浮充状态
 }Power_Board_e;
 
 typedef enum

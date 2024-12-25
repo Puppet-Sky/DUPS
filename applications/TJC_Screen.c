@@ -204,7 +204,7 @@ void _battery_info_page_s1_key(void *paramter)
 
 
 char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "低电量状态", "电池充电受控", "电池放电受控", "电池充放电受控",
-        "电池充电报警", "电池放电报警", "电池故障"};
+        "电池充电报警", "电池放电报警", "电池故障", "浮充状态"};
 void __battery_info_page_update_devcie_status(void)
 {
     char SendBuff[40] = {0};

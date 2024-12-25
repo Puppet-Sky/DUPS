@@ -807,27 +807,19 @@ void power_baord_state_normal_transform(void)
     if (!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_BATTERY_ERROR;
-//        PowerBaordInfo.ACInputEnable = ENABLE;
-//        PowerBaordInfo.ChargeEnable = DISABLE;
-//        PowerBaordInfo.DischargEnable = DISABLE;
         goto UPDATE;
     }
     // 充电禁止
     else if(!IS_CHARGE_CONTROL_ENABLE())
     {
-//        PowerBaordInfo.ChargeEnable = DISABLE;
 
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-//            PowerBaordInfo.ACInputEnable = DISABLE;
-//            PowerBaordInfo.DischargEnable = ENABLE;
         }
         else
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGING_ALARM;
-//            PowerBaordInfo.ACInputEnable = ENABLE;
-//            PowerBaordInfo.DischargEnable = ENABLE;
         }
     }
 
@@ -842,24 +834,18 @@ void power_baord_state_normal_transform(void)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
         }
-
-//        PowerBaordInfo.ACInputEnable = ENABLE;
-//        PowerBaordInfo.ChargeEnable = ENABLE;
-//        PowerBaordInfo.DischargEnable = DISABLE;
-
     }
 
     // 正常状态切换
     else
     {
-//        PowerBaordInfo.ACInputEnable = ENABLE;
-//        PowerBaordInfo.ChargeEnable = ENABLE;
-//        PowerBaordInfo.DischargEnable = ENABLE;
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-//            PowerBaordInfo.ACInputEnable = DISABLE;
-//            PowerBaordInfo.ChargeEnable = DISABLE;
+            if(OldStatus != PowerBaordInfo.DeviceStatus)
+            {
+                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+            }
         }
 
         // 当电池充满后且检测到交流输入时，设置为外部供电状态
@@ -868,7 +854,6 @@ void power_baord_state_normal_transform(void)
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
             if(OldStatus != PowerBaordInfo.DeviceStatus)
             {
-//                PowerBaordInfo.ChargeEnable = DISABLE;
                 PowerBaordInfo.FloatChargeTick = rt_tick_get();
             }
         }
@@ -889,18 +874,14 @@ void power_baord_state_normal_transform(void)
         if(PowerBaordInfo.ModbusDischargeControl == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_CHARGE_DISCHARGE;
-//            PowerBaordInfo.ChargeEnable = DISABLE;
-//            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusDischargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_DISCHARGE;
-//            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BAORD_CONTROLED_CHARGE;
-//            PowerBaordInfo.ChargeEnable = DISABLE;
         }
     }
 
@@ -981,30 +962,74 @@ void _adc_task(void)
 
 void __battery_float_charging(void)
 {
-    if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL)
-    {
-        if(PowerBaordInfo.ChargeEnable == ENABLE)
-        {
-            if(rt_tick_get() - PowerBaordInfo.FloatChargeTick > 60000)
-            {
-                PowerBaordInfo.ChargeEnable = DISABLE;
-                __exter_pin_control();
+    static uint32_t RecordFlag = RESET;
+    static rt_tick_t ChargeCloseTick = 0;
 
-                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+    if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL || PowerBaordInfo.DeviceStatus == POWER_BOARD_MAINTAIN_DISCHARGE)
+    {
+        /* 当处于满电状态或者维护放电状态时，记录关闭充电开关的时间 */
+        if(IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeEnable == DISABLE && RecordFlag == RESET)
+        {
+            ChargeCloseTick = rt_tick_get();
+            RecordFlag = SET;
+        }
+        else if(IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeEnable == ENABLE)
+        {
+            RecordFlag = RESET;
+        }
+
+        if(PowerBaordInfo.DeviceStatus == POWER_BOARD_NORMAL)
+        {
+            if(PowerBaordInfo.ChargeEnable == ENABLE)
+            {
+                if(rt_tick_get() - ChargeCloseTick > 30000)
+                {
+                    PowerBaordInfo.ChargeEnable = DISABLE;
+                    __exter_pin_control();
+
+                    ChargeCloseTick = rt_tick_get();
+                }
+            }
+            else
+            {
+                if((rt_tick_get() - ChargeCloseTick) > 2*60*1000)
+                {
+                    PowerBaordInfo.ChargeEnable = ENABLE;
+                    __exter_pin_control();
+
+                    ChargeCloseTick = rt_tick_get();
+                }
             }
         }
-        else
+        else if(PowerBaordInfo.DeviceStatus == POWER_BOARD_MAINTAIN_DISCHARGE && IS_AC_INPUT_ENABLE())
         {
-            if((rt_tick_get() - PowerBaordInfo.FloatChargeTick) > 3*60*60*1000)
+            if(PowerBaordInfo.ChargeEnable == ENABLE)
             {
-                PowerBaordInfo.ChargeEnable = ENABLE;
-                __exter_pin_control();
+                if(rt_tick_get() - ChargeCloseTick > 30000)
+                {
+                    PowerBaordInfo.ACInputEnable = DISABLE;
+                    PowerBaordInfo.ChargeEnable = DISABLE;
+                    __exter_pin_control();
 
-                PowerBaordInfo.FloatChargeTick = rt_tick_get();
+                    ChargeCloseTick = rt_tick_get();
+                }
+            }
+            else
+            {
+                if((rt_tick_get() - ChargeCloseTick) > 2*60*1000)
+                {
+                    PowerBaordInfo.ACInputEnable = ENABLE;
+                    PowerBaordInfo.ChargeEnable = ENABLE;
+                    __exter_pin_control();
+
+                    ChargeCloseTick = rt_tick_get();
+                }
             }
         }
 
     }
+    else
+        ChargeCloseTick = rt_tick_get();
 }
 
 /**
