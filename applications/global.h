@@ -48,7 +48,7 @@
 
 #define BMS_DEVICE_NAME         "uart5"
 
-#define BMS_POLL_INTERVAL  (500)           //主机轮询时间间隔，单位ms
+#define BMS_POLL_INTERVAL  (150)           //主机轮询时间间隔，单位ms
 #define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
 #define BMS_SYNC_SIZE      (4)
 #define BMS_COMM_BUF_SIZE  (256)            //BMS 通讯缓冲区大小

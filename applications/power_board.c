@@ -132,7 +132,7 @@ void inverter_control(FunctionalState State)
     if(State == PowerBaordInfo.HisDischargEnable)
         return;
 
-    if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
+    if(PowerBaordInfo.DischargEnable == ENABLE && PowerBaordInfo.DischargeControlFlag == 0 && PowerBaordInfo.ModbusDischargeControl == ENABLE)
     {
         TimeoutTick = 5000;
 
@@ -153,6 +153,8 @@ void inverter_control(FunctionalState State)
         TimeoutTick = 2500;
 
         DISABLE_INVERTER_OUTPUT();
+        DISABLE_BATTERY_OUTPUT();
+        DISABLE_PRECHARGE_CONTROL();
 
         // 停止前一阶段
         rt_timer_stop(&BatteryControlTimer);
@@ -557,9 +559,6 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
         (Flag == ALARM_SET) ?
                 SET_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID)) :
                 CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
-
-        if(AlarmID == ALARM_BMS_CHARGE_PROTECT_FAIL)
-            SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
     }
 
     else if (AlarmID <= ALARM_BMS_DISCHARGE_PROTECT_FAIL)
@@ -664,8 +663,8 @@ void event_interrupt_handle(void)
 
 // 状态机为 NORMAL时的状态切换函数
 #define IS_MAINTAIN_DISCHARGE_SET()             (PowerBaordInfo.MaintainDischargeFlag == SET)       // 是否设置维护放电
-#define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
-#define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
+#define IS_CHARGE_CONTROL_ENABLE()              ((PowerBaordInfo.ChargeControlFlag & (~(0x0001 << ALARM_BMS_CHARGE_PROTECT_FAIL)))== 0)             // 是否允许打开充电开关
+#define IS_DISCHARGE_CONTROL_ENABLE()           ((PowerBaordInfo.DischargeControlFlag & (~(0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL)))== 0)          // 是否允许打开放电开关
 #define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
 #define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
 

@@ -123,10 +123,10 @@ void upper_analyse(void *data)
     update_data_center_from_bms(&Pack->Data);
 
     // 过充报警
-//    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
-//    else if(Pack->Data.bat_discharge_current > 1000)
-//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
+    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
+    else if(Pack->Data.bat_discharge_current > 1000)
+        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
@@ -137,7 +137,8 @@ void upper_analyse(void *data)
 
     // 过放报警
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+        ;
     // 当有充电电流时清除过放报警
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
@@ -194,7 +195,8 @@ void upper_analyse(void *data)
 
     // 电池电量低于5%时， 关闭电池输出
     else if(Pack->Data.bat_capiaity <= 5 && Pack->Data.bat_capiaity > 0)
-        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+//        power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+        ;
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
@@ -203,10 +205,10 @@ void upper_analyse(void *data)
     }
 
     // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
     {
         // 休眠或者自杀
-        ;
+//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
     }
 
     // 判定充满状态
@@ -507,7 +509,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-    while(read_bms_version() != RT_EOK);
+//    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);
