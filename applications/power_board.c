@@ -992,7 +992,7 @@ void __battery_float_charging(void)
             }
             else
             {
-                if((rt_tick_get() - ChargeCloseTick) > 2*60*1000)
+                if((rt_tick_get() - ChargeCloseTick) > 3*60*60*1000)
                 {
                     PowerBaordInfo.ChargeEnable = ENABLE;
                     __exter_pin_control();
@@ -1016,7 +1016,7 @@ void __battery_float_charging(void)
             }
             else
             {
-                if((rt_tick_get() - ChargeCloseTick) > 2*60*1000)
+                if((rt_tick_get() - ChargeCloseTick) > 3*60*60*1000)
                 {
                     PowerBaordInfo.ACInputEnable = ENABLE;
                     PowerBaordInfo.ChargeEnable = ENABLE;
