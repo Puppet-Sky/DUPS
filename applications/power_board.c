@@ -767,8 +767,9 @@ void __state_transform(void)
             break;
 
         case POWER_BOARD_MAINTAIN_DISCHARGE:
+            /* 交流继电器不控制关闭*/
+//            PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
 
