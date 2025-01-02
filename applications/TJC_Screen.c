@@ -257,6 +257,11 @@ void __enter_sleep_mode(void)
     // 发送状态切换事件
     rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
 
+    // 关闭交流输出
+    get_data_center_info()->ACData.ACOutputEnable = DISABLE;
+    SendEvent = get_synch_data_event();
+    rt_event_send(SendEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
+
     // 显示屏屏幕熄灭
     rt_sprintf(SendBuff, "dim=0");
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
@@ -274,6 +279,11 @@ void __exit_sleep_mode(void)
 
     // 发送状态切换事件
     rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    // 开启交流输出
+    get_data_center_info()->ACData.ACOutputEnable = ENABLE;
+    SendEvent = get_synch_data_event();
+    rt_event_send(SendEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
 
     // 显示屏屏幕熄灭
     rt_sprintf(SendBuff, "dim=100");
@@ -1811,7 +1821,7 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.show_background = _battery_info_page_show_background;
             LCDDevice.update_page = _battery_info_page_update_data;
             LCDDevice.function_key = __jump_menu_page;
-//            LCDDevice.s1_key = _battery_info_page_s1_key;
+            LCDDevice.s1_key = _battery_info_page_s1_key;
 //            LCDDevice.s2_key = _battery_info_page_s2_key;
             LCDDevice.timeout = __lcd_nop_page;
             break;

@@ -137,8 +137,7 @@ void upper_analyse(void *data)
 
     // 过放报警
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
-        ;
+        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
     // 当有充电电流时清除过放报警
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
