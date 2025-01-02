@@ -212,6 +212,7 @@ rt_err_t analyse_poll_data_pack(void)
     // 接收剩余的数据
     COMM_Status_e Result;
     Result = __recieve_pack(COMM_comm_buff);
+    static uint8_t ACIN_Flag = RESET;
 
     if(Result == COMM_NORMAL)
     {
@@ -245,11 +246,15 @@ rt_err_t analyse_poll_data_pack(void)
             // 通道没有被关闭 并且通道没有通讯故障
             if(ACData->OutputControlFlag & (0x0001 << i) && (ACData->ErrorFlag & (0x0001 << i)) == RESET)
             {
-                if(ACData->OutputChannel[i].ACVoltage == 0)
+                if(ACData->ACOutputEnable == ENABLE && (ACData->OutputControlFlag & (0x01 << i)) &&
+                        ACData->OutputChannel[i].ACVoltage == 0 && ACIN_Flag == SET)
                     power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
 
                 InverterData->OutputVoltage = (uint8_t)(ACData->OutputChannel[i].ACVoltage/10000); //单位V
                 InverterData->Power += (uint16_t)(ACData->OutputChannel[i].ACPower/10000);     // 单位W
+
+                if(InverterData->OutputVoltage > 100)
+                    ACIN_Flag = SET;
             }
         }
 

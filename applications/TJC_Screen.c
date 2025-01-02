@@ -305,10 +305,9 @@ void __enter_output_short_circuit(void)
     rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
 }
 
+uint8_t SleepMode = 0;   //0: 正常运行；1：低功耗模式
 void _battery_info_page_s1_key(void *parameter)
 {
-    static uint8_t SleepMode = 0;   //0: 正常运行；1：低功耗模式
-
     switch(SleepMode)
     {
         case 0:
@@ -1772,6 +1771,10 @@ void __burst_event_handle(void)
     {
         if(IS_ENABLE_BURST_EVENT(LCDDevice.LCDGloablFlag) == DISABLE)
             return;
+
+         /* 在低功耗模式下 唤醒屏幕 */
+        if(SleepMode == 1)
+            __exit_sleep_mode();
 
         if(NewTriggleFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
             lcd_page_switch(LCD_ALARM_INFO_PAGE2);
