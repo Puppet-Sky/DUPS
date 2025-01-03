@@ -246,8 +246,24 @@ rt_err_t analyse_poll_data_pack(void)
             // 通道没有被关闭 并且通道没有通讯故障
             if(ACData->OutputControlFlag & (0x0001 << i) && (ACData->ErrorFlag & (0x0001 << i)) == RESET)
             {
+                uint32_t DischargeFlag = get_data_center_info()->PowerBoardData.ControlFlag & (~(0x07));
+                uint8_t OutputMode = 0; // 0：交流；1：直流
+
+                if(Pack->ACState == SET && Pack->ACSWControlFlag == SET)
+                    OutputMode = 0;
+                else if(Pack->ACState == RESET || (Pack->ACState == SET && Pack->ACSWControlFlag == RESET))
+                    OutputMode = 1;
+
+                /*
+                 * ACOutputEnable: 容许有外部输出的情况
+                 * OutputControlFlag ： 对应的通道没有关闭
+                 * ACIN_Flag： 开机时有127V输入激活过
+                 * DischargeFlag && OutputMode : 逆变输入情况下，电池输出未关闭
+                 * OutputMode: 交流直接输出
+                 */
                 if(ACData->ACOutputEnable == ENABLE && (ACData->OutputControlFlag & (0x01 << i)) &&
-                        ACData->OutputChannel[i].ACVoltage == 0 && ACIN_Flag == SET)
+                        ACData->OutputChannel[i].ACVoltage == 0 && ACIN_Flag == SET &&
+                        ((DischargeFlag == 0 && OutputMode == 1) || OutputMode == 0))
                     power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
 
                 InverterData->OutputVoltage = (uint8_t)(ACData->OutputChannel[i].ACVoltage/10000); //单位V
