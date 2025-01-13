@@ -135,6 +135,7 @@ struct rt_timer InverterTimer;
 void inverter_comm_timeout(void *parameter)
 {
     // 更新数据到数据中心
+    rt_event_t SynchEvent = get_synch_data_event();
     Inverter_Data_t *InData = &get_data_center_info()->InverterData;
 
     InData->BatteryVoltage = 0;
@@ -143,6 +144,8 @@ void inverter_comm_timeout(void *parameter)
     InData->PerserveData = 0;
     InData->Power = 0;
     InData->Temperature = 0;
+
+    rt_event_send(SynchEvent, SYNCH_INVERTER_EVENT);
 }
 
 
