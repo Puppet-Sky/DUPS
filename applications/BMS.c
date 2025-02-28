@@ -19,6 +19,8 @@
 #include "BMS.h"
 #include "power_board.h"
 
+#define BMS_SHUTDOWN_TIMEOUT    (30*1000)   // 30秒后关机
+
 /* bms串口设备结构体 */
 typedef struct mbus_t
 {
@@ -26,6 +28,8 @@ typedef struct mbus_t
     rt_device_t device;
     char *ControlPin;
     uint16_t BMSVersion;        //软件版本
+    rt_tick_t shutdown_tick;    // 关机计时
+    rt_bool_t shutdown_flag;    // 关机标志
 }MBUS_T;
 
 MBUS_T bms;
@@ -96,6 +100,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
         TimeoutTick = rt_tick_get();
         get_data_center_info()->RunningParameter.BMSStatus = BMS_NORMAL;
         power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_UNSET);
+        bms.shutdown_flag = RT_FALSE;  // 通讯恢复，取消关机标志
         return;
     }
     else
@@ -104,6 +109,16 @@ void _update_bms_comm_status(BMS_Status_e Status)
         {
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
+            uint8_t ACState = get_data_center_info()->ACData.ACState;
+            
+            // 检查是否有交流输入
+            if(ACState != SET && !bms.shutdown_flag)
+            {
+                // 无交流输入时启动关机计时
+                bms.shutdown_flag = RT_TRUE;
+                bms.shutdown_tick = rt_tick_get();
+                LOG_W("BMS communication lost, system will shutdown in %d seconds", BMS_SHUTDOWN_TIMEOUT/1000);
+            }
         }
 
         // bms status状态不变
@@ -132,7 +147,7 @@ void upper_analyse(void *data)
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_SET);
     // 当有放电电流时清除标志
-    else if(Pack->Data.bat_discharge_current > 1000)
+    else
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 过放报警
@@ -193,8 +208,14 @@ void upper_analyse(void *data)
     }
 
     // 电池电量低于5%时， 关闭电池输出
-    else if(Pack->Data.bat_capiaity <= 5 && Pack->Data.bat_capiaity > 0)
+    else if(Pack->Data.bat_capiaity <= 5)
+    {
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
+
+        // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
+        if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+            gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+    }
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
     else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
@@ -203,11 +224,11 @@ void upper_analyse(void *data)
     }
 
     // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-    {
-        // 休眠或者自杀
-        ;
-    }
+//    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+//   {
+//        // 休眠或者自杀
+//       gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+//    }
 
     // 判定充满状态
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
@@ -516,6 +537,8 @@ void bms_thread_entry(void *parameter)
     bms.rx_ind = RT_FALSE;
     TimeoutTick = rt_tick_get();
 
+    bms.shutdown_flag = RT_FALSE;
+
     while (1)
     {
         BMS_Status_e BMSStatus = 0;
@@ -535,6 +558,21 @@ void bms_thread_entry(void *parameter)
             _update_bms_comm_status(BMSStatus);
 
             BMSTick = rt_tick_get();
+        }
+
+        // 检查是否需要关机
+        if(bms.shutdown_flag)
+        {
+            if(rt_tick_get() - bms.shutdown_tick >= BMS_SHUTDOWN_TIMEOUT)
+            {
+
+                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == SET)
+                    return;
+
+                LOG_E("BMS communication timeout, system shutdown!");
+                // 执行关机
+                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+            }
         }
 
         rt_event_send(SendEvent, WATCHDOG_BMS_EVENT);

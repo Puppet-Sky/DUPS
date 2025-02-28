@@ -963,6 +963,7 @@ void _device_info_page2_show_backgroud(void *parameter)
 
 #define DEVICE_INFO_PAGE2_TEMP_UPDATE    "x%d.txt=\"%d.%d℃\""
 #define DEVICE_INFO_PAGE2_UPDATA         "x%d.txt=\"%d\""
+#define DEVICE_INFO_PAGE2_AC_STATE      "x5.txt=\"%s\""
 void _device_info_page2_update_data(void *parameter)
 {
     char SendBuff[20];
@@ -974,12 +975,14 @@ void _device_info_page2_update_data(void *parameter)
     TxtMark[3] = PBIData->DischargeMOS1Temp;
     TxtMark[4] = PBIData->DischargeMOS2Temp;
     TxtMark[2] = get_data_center_info()->ACData.OutputMaxChannelNums;
-//    TxtMark[5] = get_data_center_info()->ACData.ACState;
+    TxtMark[5] = get_data_center_info()->ACData.BoardConnect;
 
     for(int i = 0; i < sizeof(TxtMark)/sizeof(TxtMark[0]); i++)
     {
-        if(i == 2 || i == 5)
+        if(i == 2)
             rt_sprintf(SendBuff, DEVICE_INFO_PAGE2_UPDATA, i, TxtMark[i]);
+        else if(i == 5)
+            rt_sprintf(SendBuff, DEVICE_INFO_PAGE2_AC_STATE, TxtMark[i] == SET ? "CONNC" : "DISC");
         else
             rt_sprintf(SendBuff, DEVICE_INFO_PAGE2_TEMP_UPDATE, i, TxtMark[i]/10, TxtMark[i]%10);
 

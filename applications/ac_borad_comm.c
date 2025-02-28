@@ -20,11 +20,14 @@ typedef struct
     rt_device_t Device;
     uint32_t    DeviceFlag;
     rt_tick_t   SendTimestamps;         // 上一次发送时间， 前后间距100ms
+    uint16_t    TimeoutCount;           // 超时计数
 }AC_Device_t;
 AC_Device_t ACDevice;
 
 
 uint8_t COMM_comm_buff[AC_COMM_BUF_SIZE];  //BMS 通讯缓冲区
+struct rt_timer ACPollTimer;
+struct rt_timer ACCommucationTimeout;
 
 /*
 ** 通过串口接收一帧数据，整帧数据为连续的流传输，有超过1.5个字符时间
@@ -309,6 +312,13 @@ rt_err_t acb_analyse(rt_uint32_t Recieves)
             break;
         case AC_COMMAND_POLL_DATA:
             Result = analyse_poll_data_pack();
+            // 收到AC板数据后，停止超时计数,并设置连接状态
+            if(Result == RT_EOK)
+            {   
+                rt_timer_stop(&ACCommucationTimeout);
+                get_data_center_info()->ACData.BoardConnect = SET;
+                ACDevice.TimeoutCount = 0;
+            }
             break;
         case AC_COMMAND_ISSUE_INSTRUCTION:
             Result = analyse_control_pack();
@@ -406,10 +416,8 @@ void ac_board_set_device(const char* device_name)
     ACDevice.SendTimestamps = 0;
 }
 
-#define ACB_RECV_ALL_EVENTS      (SYNCH_ACB_RECV_EVENT | SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT)
-
-struct rt_timer ACPollTimer;
-struct rt_timer ACCommucationTimeout;
+#define ACB_RECV_ALL_EVENTS      (SYNCH_ACB_RECV_EVENT | SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT \
+                                    | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT | SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT)
 
 void ac_poll_timer_timeout(void *parameter)
 {
@@ -420,7 +428,13 @@ void ac_poll_timer_timeout(void *parameter)
 
 void ac_board_communication_timeout(void *parametr)
 {
-
+    ACDevice.TimeoutCount++;
+    if(ACDevice.TimeoutCount >= 10)
+    {
+        rt_event_t SendEvent = get_synch_data_event();
+        rt_event_send(SendEvent, SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT);
+        ACDevice.TimeoutCount = 0;
+    }   
 }
 
 /**
@@ -431,6 +445,7 @@ void ac_board_init(void)
     // 读取AC板初始化状态
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
     ACData->ACOutputEnable = ENABLE;
+    ACData->BoardConnect = RESET;
 
     while(1)
     {
@@ -451,6 +466,7 @@ void ac_board_init(void)
                 if(Result == RT_EOK)
                 {
                     // 向PBI同步状态
+                    ACData->BoardConnect = SET;
                     break;
                 }
             }
@@ -472,6 +488,7 @@ void ac_thread_entery(void *parameter)
     ac_board_init();
 
     rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&ACCommucationTimeout, "ACCommunicationTimeout", ac_board_communication_timeout, RT_NULL, 1500, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
     rt_timer_start(&ACPollTimer);
     while(1)
     {
@@ -510,10 +527,18 @@ void ac_thread_entery(void *parameter)
                 send_control_pack();
             }
 
+            // 周期触发发送数据事件，并启动超时计数
             if(RecEvents & SYNCH_ACB_POLL_DATA_EVENT)
             {
                 send_poll_data_pack();
+                rt_timer_start(&ACCommucationTimeout);
             }
+
+            // 通讯超时，停止超时计数
+            if(RecEvents & SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT)
+            {
+                get_data_center_info()->ACData.BoardConnect = RESET;
+            }   
         }
     }
 }

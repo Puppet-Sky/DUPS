@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    303
+#define     POWER_BOARD_SOFTWARE_VERSION    304
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -220,8 +220,9 @@ typedef struct
 {
     uint8_t         ACSWState       : 1;                // 交直流切换开关状态       SET: 开关使能；RESET：开关禁止
     uint8_t         ACEnableControl : 1;                // 交流输入使能                   ENABLE：使能交流输入；DISABLE：禁止交流输入
-    uint8_t         ACState         : 1;                // 交流输入状态                   SET: 直流供电；RESET：交流供电
+    uint8_t         ACState         : 1;                // 交流输入状态                   RESET: 直流供电；SET：交流供电
     uint8_t         ACOutputEnable  : 1;                // 交流输出使能                   ENABLE: 容许交流控制；DIABLE：强制关闭交流输出
+    uint8_t         BoardConnect    : 1;                // 板间通讯是否正常，       SET： 正常；    RESET: 不正常
 
     uint8_t         OutputControlFlag;                  // 8路对外输出控制标志
     uint8_t         ErrorFlag;                          // 8路对外输出状态标志       SET: 通道数据无效；RESET：通道正常
@@ -407,8 +408,9 @@ typedef struct Device_Saving_Parameter
 #define SYNCH_ACB_AC_SW_DISABLE_EVENT       (0x0001 << 6)               // AC板交流控制开关关闭
 #define SYNCH_ACB_OUTPUT_CONTROL_EVENT      (0x0001 << 7)               // AC 交流输出控制
 #define SYNCH_ACB_POLL_DATA_EVENT           (0x0001 << 8)               // AC定时轮询数据
-#define SYNCH_ACB_CONTROL_RECV_EVENT        (0x0001 << 9)               // 接收到AC板控制状态的变化
-#define SYNCH_INVERTER_EVENT                (0x0001 << 10)              // 逆变器数据更新
+#define SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT (0x0001 << 9)               // AC板通讯超时
+#define SYNCH_ACB_CONTROL_RECV_EVENT        (0x0001 << 10)              // 接收到AC板控制状态的变化
+#define SYNCH_INVERTER_EVENT                (0x0001 << 11)              // 逆变器数据更新
 
 #define SYNCH_ALL_EVENT                     (SYNCH_MAIN_CONTROL_EVENT | SYNCH_BMS_EVENT | SYNCH_SLOT_EVENT | SYNCH_ACB_RECV_EVENT | SYNCH_INVERTER_EVENT)
 
