@@ -110,9 +110,10 @@ void _update_bms_comm_status(BMS_Status_e Status)
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
             uint8_t ACState = get_data_center_info()->ACData.ACState;
+            uint8_t ACBaordState = get_data_center_info()->ACData.BoardConnect;
             
             // 检查是否有交流输入
-            if(ACState != RESET && !bms.shutdown_flag)
+            if((ACState == RESET || ACBaordState == RESET)&& !bms.shutdown_flag)
             {
                 // 无交流输入时启动关机计时
                 bms.shutdown_flag = SET;
@@ -566,7 +567,7 @@ void bms_thread_entry(void *parameter)
             if(rt_tick_get() - bms.shutdown_tick >= BMS_SHUTDOWN_TIMEOUT)
             {
 
-                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == RESET)
+                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == SET)
                 {
                     bms.shutdown_flag = RESET;
                     return;
