@@ -19,6 +19,8 @@
 #include "BMS.h"
 #include "power_board.h"
 
+#define BMS_SHUTDOWN_TIMEOUT    (30*1000)   // 30秒后关机
+
 /* bms串口设备结构体 */
 typedef struct mbus_t
 {
@@ -26,6 +28,8 @@ typedef struct mbus_t
     rt_device_t device;
     char *ControlPin;
     uint16_t BMSVersion;        //软件版本
+    rt_tick_t shutdown_tick;    // 关机计时
+    rt_bool_t shutdown_flag;    // 关机标志
 }MBUS_T;
 
 MBUS_T bms;
@@ -96,6 +100,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
         TimeoutTick = rt_tick_get();
         get_data_center_info()->RunningParameter.BMSStatus = BMS_NORMAL;
         power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_UNSET);
+        bms.shutdown_flag = RESET;  // 通讯恢复，取消关机标志
         return;
     }
     else
@@ -104,6 +109,16 @@ void _update_bms_comm_status(BMS_Status_e Status)
         {
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
+            uint8_t ACState = get_data_center_info()->ACData.ACState;
+            
+            // 检查是否有交流输入
+            if(ACState != RESET && !bms.shutdown_flag)
+            {
+                // 无交流输入时启动关机计时
+                bms.shutdown_flag = SET;
+                bms.shutdown_tick = rt_tick_get();
+                LOG_W("BMS communication lost, system will shutdown in %d seconds", BMS_SHUTDOWN_TIMEOUT/1000);
+            }
         }
 
         // bms status状态不变
@@ -521,6 +536,8 @@ void bms_thread_entry(void *parameter)
     // 防止第一次通讯出错立马就报警
     bms.rx_ind = RT_FALSE;
     TimeoutTick = rt_tick_get();
+    
+       bms.shutdown_flag = RT_FALSE;
 
     while (1)
     {
@@ -541,6 +558,24 @@ void bms_thread_entry(void *parameter)
             _update_bms_comm_status(BMSStatus);
 
             BMSTick = rt_tick_get();
+        }
+
+        // 检查是否需要关机
+        if(bms.shutdown_flag)
+        {
+            if(rt_tick_get() - bms.shutdown_tick >= BMS_SHUTDOWN_TIMEOUT)
+            {
+
+                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == RESET)
+                {
+                    bms.shutdown_flag = RESET;
+                    return;
+                }
+
+                LOG_E("BMS communication timeout, system shutdown!");
+                // 执行关机
+                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+            }
         }
 
         rt_event_send(SendEvent, WATCHDOG_BMS_EVENT);
