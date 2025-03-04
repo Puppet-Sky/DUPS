@@ -19,7 +19,7 @@
 #include "BMS.h"
 #include "power_board.h"
 
-#define BMS_SHUTDOWN_TIMEOUT    (30*1000)   // 30秒后关机
+#define BMS_SHUTDOWN_TIMEOUT    (3*1000)   // 30秒后关机
 
 /* bms串口设备结构体 */
 typedef struct mbus_t
@@ -105,7 +105,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
     }
     else
     {
-        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*50)
+        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*10)
         {
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
@@ -215,7 +215,12 @@ void upper_analyse(void *data)
 
         // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
         if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-            gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+        {
+            // 如果交流输入关闭，则关闭设备（自杀）
+            uint8_t ACState = get_data_center_info()->ACData.ACState;
+            if(ACState == RESET)
+                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+        }
     }
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
@@ -223,13 +228,6 @@ void upper_analyse(void *data)
     {
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_CLEAR_FORCE);
     }
-
-//    // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-//    else if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-//    {
-//        // 休眠或者自杀
-//        gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
-//    }
 
     // 判定充满状态
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
@@ -525,11 +523,11 @@ void bms_thread_entry(void *parameter)
     for(int i = 0; i < 10; i++)
     {
         rt_event_send(SendEvent, WATCHDOG_BMS_EVENT);
-        rt_thread_delay(1000);
+        rt_thread_delay(200);
     }
 
     //查询BMS版本号
-    while(read_bms_version() != RT_EOK);
+//    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);
