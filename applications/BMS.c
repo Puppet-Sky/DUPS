@@ -214,7 +214,12 @@ void upper_analyse(void *data)
 
         // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
         if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-            gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+        {
+            // 如果交流输入关闭，则关闭设备（自杀）
+            uint8_t ACState = get_data_center_info()->ACData.ACState;
+            if(ACState == RESET)
+                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+        }
     }
 
     // 当电池电量高于10时，容许清除过放报警与低电量状态
@@ -222,13 +227,6 @@ void upper_analyse(void *data)
     {
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_CLEAR_FORCE);
     }
-
-    // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-//    else if(ENABLE && IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
-//   {
-//        // 休眠或者自杀
-//       gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
-//    }
 
     // 判定充满状态
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
