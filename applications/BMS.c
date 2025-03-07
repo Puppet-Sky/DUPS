@@ -129,7 +129,6 @@ void _update_bms_comm_status(BMS_Status_e Status)
 
 void upper_analyse(void *data)
 {
-
     // 向数据中心更新BMS数据
     BMSRecievePack_t *Pack = (BMSRecievePack_t *)data;
     Device_Saving_Parameter_t DeviceData = get_data_center_info()->DeviceParameter;
@@ -527,7 +526,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-//    while(read_bms_version() != RT_EOK);
+    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);
