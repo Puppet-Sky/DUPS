@@ -19,7 +19,7 @@
 #include "BMS.h"
 #include "power_board.h"
 
-#define BMS_SHUTDOWN_TIMEOUT    (3*1000)   // 30秒后关机
+#define BMS_SHUTDOWN_TIMEOUT    (30*1000)   // 30秒后关机
 
 /* bms串口设备结构体 */
 typedef struct mbus_t
@@ -105,7 +105,7 @@ void _update_bms_comm_status(BMS_Status_e Status)
     }
     else
     {
-        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*10)
+        if(rt_tick_get() - TimeoutTick > BMS_TIMEOUT_TICK*50)
         {
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
