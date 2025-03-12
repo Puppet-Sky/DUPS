@@ -158,6 +158,7 @@ typedef enum
     ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
     ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
+    ALARM_SEVER_DISCHARGE,                  // 电池严重过放
     ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
 
     ALARM_ALL

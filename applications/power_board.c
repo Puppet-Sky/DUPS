@@ -111,16 +111,19 @@ void charger_control(FunctionalState State)
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
-    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
+    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0
+            && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
     {
         TimeoutTick = 2000;
         ENABLE_CHARGE_PRE_CONTROL();
     }
-    else
+    else if(PowerBaordInfo.ChargeControlFlag != (0x0001 << ALARM_BMS_CHARGE_PROTECT_FAIL))
     {
         TimeoutTick = 2000;
         DISABLE_BATTERY_CHARGING();
     }
+    else
+        return;
 
     rt_timer_stop(&ChargeControlTimer);
     rt_timer_control(&ChargeControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
@@ -180,7 +183,7 @@ void inverter_control(FunctionalState State)
                 rt_timer_start(&BatteryControlTimer);
         }
     }
-    else
+    else if(PowerBaordInfo.DischargeControlFlag != (0x0001 << ALARM_BMS_DISCHARGE_PROTECT_FAIL))
     {
         TimeoutTick = 2500;
         DISABLE_BATTERY_OUTPUT();
@@ -301,6 +304,7 @@ ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
 ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
 ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
+ALARAM_SETTING_MAPPING(1, 60000),           // 电池严重过放
 ALARAM_SETTING_MAPPING(5, 60000)            // BMS通讯故障
 };
 
@@ -572,6 +576,9 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
     case ALARM_SET:
         LOG_D("Alarm state has setted, ALarm ID: %d", AlarmID);
         Result = set_alarm_state(&PowerBaordInfo.AlarmStatus[AlarmID]);
+
+        // 触发报警
+        gpio_write_output(USB_D_N, GPIO_PIN_RESET);
         break;
     case ALARM_SET_LOCK:
         return RT_EOK;
@@ -607,6 +614,10 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
         {
             CLEAR_BIT(PowerBaordInfo.ChargeControlFlag, (0x0001 << AlarmID));
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
+
+            // 取消报警
+            if(PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.DischargeControlFlag == 0)
+                gpio_write_output(USB_D_N, GPIO_PIN_SET);
         }
     }
 

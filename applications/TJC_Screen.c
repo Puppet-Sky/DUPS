@@ -516,7 +516,18 @@ void _alarm_info_page2_update_data(void *paramter)
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 
-    if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET)
+    if(IS_BIT_SET(AlarmFlag, ALARM_SEVER_DISCHARGE) == SET)
+    {
+        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 0, 1);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+    else {
+        rt_sprintf(SendBuff, ALARM_INFO_PAGE1_UPDATE, 0, 0);
+        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+    }
+
+
+    if(IS_BIT_SET(AlarmFlag, ALARM_AC_SHORT_CIRCUIT) == SET || IS_BIT_SET(AlarmFlag, ALARM_SEVER_DISCHARGE) == SET)
         LCDDevice.timeout = RT_NULL;
     else
         LCDDevice.timeout = __jump_battery_info_page;
@@ -1722,7 +1733,7 @@ void __burst_event_handle(void)
         if(IS_ENABLE_BURST_EVENT(LCDDevice.LCDGloablFlag) == DISABLE)
             return;
 
-        if(NewTriggleFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
+        if((NewTriggleFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT)) || (NewTriggleFlag & (0x0001 << ALARM_SEVER_DISCHARGE)))
             lcd_page_switch(LCD_ALARM_INFO_PAGE2);
         else if(NewTriggleFlag & (0x0001 << ALARM_BMS_VOLTAGE_OPEN_CIRCUIT))
             lcd_page_switch(LCD_ALARM_INFO_PAGE4);

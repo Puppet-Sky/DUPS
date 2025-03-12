@@ -65,6 +65,9 @@ const struct GPIO_config GPIOConfig[] =
         { WK2124_IRQ,   GPIO_MODE_IT_FALLING },
         { FLASH_CSS,    GPIO_MODE_OUTPUT_PP},
 
+        { USB_D_P, GPIO_MODE_OUTPUT_PP},
+        { USB_D_N, GPIO_MODE_OUTPUT_PP},
+
         { TEMP1, GPIO_MODE_ANALOG },
         { TEMP2, GPIO_MODE_ANALOG },
         { TEMP3, GPIO_MODE_ANALOG },
@@ -222,7 +225,7 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON};
+    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, USB_D_P, USB_D_N};
 
     for(int i = 0; i < sizeof(TempSet)/sizeof(TempSet[0]); i++)
     {

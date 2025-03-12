@@ -154,14 +154,14 @@ void upper_analyse(void *data)
     if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
     // 当有充电电流时清除过放报警
-    else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
+    else
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     // 放电保护失效报警
     if(IS_BAT_OVERDISCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_SET);
     // 当有充电电流时清除过放报警
-    else if(Pack->Data.bat_capiaity > 10 && IS_BAT_BATTERY_CHARGING_STATUS_BIT(Pack->Data.abnormal_alarm))
+    else
         power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 放电过流保护
@@ -200,6 +200,7 @@ void upper_analyse(void *data)
     else
         power_board_alarm_state_update(ALARM_BMS_VOLTAGE_OPEN_CIRCUIT, ALARM_UNSET);
 
+#if 0
     //处于维护放电状态，电量低于阈值, 关闭
     if(get_maintain_discharge_flag() && Pack->Data.bat_capiaity < DeviceData.ModbusSetting.MaintenanceDischargeThreshold)
     {
@@ -227,6 +228,7 @@ void upper_analyse(void *data)
     {
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_CLEAR_FORCE);
     }
+#endif
 
     // 判定充满状态
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
