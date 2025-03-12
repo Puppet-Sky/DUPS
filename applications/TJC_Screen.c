@@ -197,11 +197,6 @@ void _battery_info_page_func_key(void *parameter)
     lcd_page_switch(LCD_MENU_PAGE);
 }
 
-void _battery_info_page_s1_key(void *paramter)
-{
-    ;
-}
-
 
 char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "低电量状态", "电池充电受控", "电池放电受控", "电池充放电受控",
         "电池充电报警", "电池放电报警", "电池故障", "浮充状态"};
@@ -259,6 +254,90 @@ void _battery_info_page_update_data(void *parameter)
         rt_sprintf(SendBuff, INFO_PAGE_UPDATE_FORMATE, BATTERY_INFO_PAGE_I, i, UpdateData[i]);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
+}
+
+void __enter_sleep_mode(void)
+{
+    char SendBuff[30] = {0};
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 关闭逆变器输出
+    power_board_alarm_state_update(ALARM_DEVICE_SLEEP_MODE, ALARM_SET);
+
+    get_data_center_info()->OutputSlotData.OutputControlFlag = 0x00;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    // 关闭交流输出
+    get_data_center_info()->ACData.ACOutputEnable = DISABLE;
+    SendEvent = get_synch_data_event();
+    rt_event_send(SendEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
+
+    // 显示屏屏幕熄灭
+    rt_sprintf(SendBuff, "dim=0");
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+void __exit_sleep_mode(void)
+{
+    char SendBuff[30] = {0};
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    // 关闭逆变器输出
+    power_board_alarm_state_update(ALARM_DEVICE_SLEEP_MODE, ALARM_UNSET);
+
+    get_data_center_info()->OutputSlotData.OutputControlFlag = 0x0F;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    // 开启交流输出
+    get_data_center_info()->ACData.ACOutputEnable = ENABLE;
+    SendEvent = get_synch_data_event();
+    rt_event_send(SendEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
+
+    // 显示屏屏幕熄灭
+    rt_sprintf(SendBuff, "dim=100");
+    lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+}
+
+// 短路保护
+void __enter_output_short_circuit(void)
+{
+    // 报警
+    power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
+
+    // 关闭安全栅输出
+    rt_event_t SendEvent = get_modbus_control_event();
+
+    get_data_center_info()->OutputSlotData.OutputControlFlag = 0x00;
+
+    // 发送状态切换事件
+    rt_event_send(SendEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+}
+
+uint8_t SleepMode = 0;   //0: 正常运行；1：低功耗模式
+void _battery_info_page_s1_key(void *parameter)
+{
+    switch(SleepMode)
+    {
+        case 0:
+            // 切换到低功耗模式
+            __enter_sleep_mode();
+            SleepMode = 1;
+            break;
+        case 1:
+            // 切换到正常运行模式
+            __exit_sleep_mode();
+            SleepMode = 0;
+            break;
+    }
+}
+
+void _battery_info_page_s2_key(void *parameter)
+{
+    __enter_output_short_circuit();
 }
 
 /**********************MENU 界面********************************************/
@@ -1782,6 +1861,7 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.update_page = _battery_info_page_update_data;
             LCDDevice.function_key = __jump_menu_page;
             LCDDevice.s1_key = _battery_info_page_s1_key;
+            LCDDevice.s2_key = _battery_info_page_s2_key;
             LCDDevice.timeout = __lcd_nop_page;
             break;
         case LCD_MENU_PAGE:
