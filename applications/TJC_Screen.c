@@ -1860,8 +1860,8 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.show_background = _battery_info_page_show_background;
             LCDDevice.update_page = _battery_info_page_update_data;
             LCDDevice.function_key = __jump_menu_page;
-            LCDDevice.s1_key = _battery_info_page_s1_key;
-            LCDDevice.s2_key = _battery_info_page_s2_key;
+//            LCDDevice.s1_key = _battery_info_page_s1_key;
+//            LCDDevice.s2_key = _battery_info_page_s2_key;
             LCDDevice.timeout = __lcd_nop_page;
             break;
         case LCD_MENU_PAGE:

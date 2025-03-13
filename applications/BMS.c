@@ -137,11 +137,11 @@ void upper_analyse(void *data)
     // 向data center 更新数据
     update_data_center_from_bms(&Pack->Data);
 
-    // 过充报警
-    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
-    else
-        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
+//    // 过充报警
+//    if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
+//    else
+//        power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
     if(IS_BAT_OVERCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
@@ -151,11 +151,11 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT_FAIL, ALARM_CLEAR_FORCE);
 
     // 过放报警
-    if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
-    // 当有充电电流时清除过放报警
-    else
-        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
+//    if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
+//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_SET);
+//    // 当有充电电流时清除过放报警
+//    else
+//        power_board_alarm_state_update(ALARM_BMS_DISCHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     // 放电保护失效报警
     if(IS_BAT_OVERDISCHARGE_FAIL_SET(Pack->Data.abnormal_alarm))
@@ -230,17 +230,17 @@ void upper_analyse(void *data)
     }
 #endif
 
-    // 判定充满状态
-    if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
-            (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
-    {
-        RunningData->FullCapFlag = SET;
-    }
-    // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
-    else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
-    {
-        RunningData->FullCapFlag = RESET;
-    }
+//    // 判定充满状态
+//    if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
+//            (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
+//    {
+//        RunningData->FullCapFlag = SET;
+//    }
+//    // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
+//    else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
+//    {
+//        RunningData->FullCapFlag = RESET;
+//    }
 }
 
 /*
