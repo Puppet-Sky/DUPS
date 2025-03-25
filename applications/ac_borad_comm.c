@@ -328,7 +328,11 @@ void send_control_pack(void)
     else
         Pack.ACControlFlag = 0x00;
 
-    Pack.ControlFlag.ACSWControl = ACData->ACEnableControl;
+    if(ACData->ACEnableControl == ENABLE)
+        Pack.ControlFlag.ACSWControl = ACSW_AC_MODE;
+    else
+        Pack.ControlFlag.ACSWControl = ACSW_DC_FORCE_MODE;
+
     Pack.ControlFlag.ChargerControl = ACData->ChargerControl;
 
     Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));

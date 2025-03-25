@@ -116,12 +116,12 @@ void charger_control(FunctionalState State)
 
     if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
     {
-        TimeoutTick = 2000;
+        TimeoutTick = 5000;
         ENABLE_CHARGE_PRE_CONTROL();
     }
     else
     {
-        TimeoutTick = 2000;
+        TimeoutTick = 5000;
         DISABLE_BATTERY_CHARGING();
     }
 
@@ -787,7 +787,7 @@ void __state_transform(void)
 
         case POWER_BOARD_MAINTAIN_DISCHARGE:
             /* 交流继电器不控制关闭*/
-//            PowerBaordInfo.ACInputEnable = DISABLE;
+            PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             PowerBaordInfo.ChargerControl = DISABLE;
