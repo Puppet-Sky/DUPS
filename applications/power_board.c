@@ -1071,7 +1071,7 @@ void _update_task(void)
     update_device_status_handle();
 
     // 防止充电机在满电状态停止工作
-    __battery_float_charging();
+//    __battery_float_charging();
 }
 
 /**
