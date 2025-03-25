@@ -27,6 +27,9 @@ typedef struct Power_Baord_Info
     unsigned int ACInputEnable :1;              // 交流输入控制状态
     unsigned int HisACInputEnbale :1;           // 历史交流输入控制状态
 
+    unsigned int ChargerControl :1;             // 充电器控制状态
+    unsigned int HisChargerControl :1;          // 历史充电器控制状态
+
     unsigned int ChargeEnable :1;               // 充电开关使能
     unsigned int DischargEnable :1;             // 放电开关使能
 
@@ -202,13 +205,13 @@ void inverter_control(FunctionalState State)
 
 void __exter_pin_control(void)
 {
+    rt_event_t SendEvent = get_synch_data_event();
     charger_control(PowerBaordInfo.ChargeEnable);
     inverter_control(PowerBaordInfo.DischargEnable);
 
+    // 发送交流输入控制
     if(PowerBaordInfo.HisACInputEnbale != PowerBaordInfo.ACInputEnable)
     {
-        rt_event_t SendEvent = get_synch_data_event();
-
         // 交流切换控制
         if(PowerBaordInfo.ACInputEnable == ENABLE)
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
@@ -216,6 +219,19 @@ void __exter_pin_control(void)
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
 
         PowerBaordInfo.HisACInputEnbale = PowerBaordInfo.ACInputEnable;
+    }
+
+    // 发送充电器控制事件
+    if(PowerBaordInfo.HisChargerControl != PowerBaordInfo.ChargerControl)
+    {
+        // 充电器控制
+        if(PowerBaordInfo.ChargerControl == ENABLE)
+            rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+        else
+            rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+
+
+        PowerBaordInfo.HisChargerControl = PowerBaordInfo.ChargerControl;
     }
 }
 
@@ -312,6 +328,8 @@ void __init_power_board(void)
 
     PowerBaordInfo.ACInputEnable = ENABLE;
     PowerBaordInfo.HisACInputEnbale = ENABLE;
+    PowerBaordInfo.ChargerControl = ENABLE;
+    PowerBaordInfo.HisChargerControl = ENABLE;
     PowerBaordInfo.ChargeEnable = ENABLE;
     PowerBaordInfo.DischargEnable = ENABLE;
     PowerBaordInfo.HisChargeEnable = DISABLE;
@@ -763,6 +781,7 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_CHARGE_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
@@ -771,12 +790,14 @@ void __state_transform(void)
 //            PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
             break;
 
         case POWER_BOARD_CHARGING_ALARM:
         case POWER_BOARD_NORMAL:
         case POWER_BAORD_CONTROLED_CHARGE:
             PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
@@ -786,13 +807,15 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;
+            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
         case POWER_BOARD_CHARGE:
         case POWER_BOARD_DISCHARG:
             PowerBaordInfo.ACInputEnable = ENABLE;
-            PowerBaordInfo.ChargeEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;   
+            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
         default:

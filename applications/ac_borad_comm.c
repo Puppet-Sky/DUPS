@@ -196,10 +196,10 @@ rt_err_t analyse_version_pack(void)
 
         ACData->OutputControlFlag = Pack->ACControlFlag;
         ACData->OutputMaxChannelNums = Pack->ACChannelNums;
-        ACData->ACSWState = Pack->ACSWStatus;
+        ACData->ACSWState = Pack->StatusFlag.ACSWStatus;
         ACData->ACEnableControl = ACData->ACSWState;
         RunningData->ACBoardSoftware = Pack->SoftwareVersion;
-        update_acb_acstatus(Pack->ACInputStatus, Pack->ACSWStatus);
+        update_acb_acstatus(Pack->StatusFlag.ACState, Pack->StatusFlag.ACSWStatus);
         return RT_EOK;
     }
 
@@ -221,28 +221,24 @@ rt_err_t analyse_poll_data_pack(void)
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
         rt_event_t SendEvent;
 
-        ACData->ACSWState = (Pack->ACSWControlFlag == RESET) ? RESET : SET;
+        ACData->ACSWState = (Pack->StatusFlag.ACSWStatus == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
 
         // 当外部交流状态发生变化时 发送对应的事件
-        if(ACData->ACState != Pack->ACState)
+        if(ACData->ACState != Pack->StatusFlag.ACState)
         {
             SendEvent = get_device_status_event();
-            if(Pack->ACState == RESET)
+            if(Pack->StatusFlag.ACState == AC_INPUT_STATUS_DISCONNECTED)
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_DISCONN_EVENT);
             else
                 rt_event_send(SendEvent, DEVICE_STATUS_AC_CONN_EVENT);
         }
 
-        ACData->ACState = (Pack->ACState == RESET) ? RESET : SET;
+        ACData->ACState = (Pack->StatusFlag.ACState == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
-//        ACData->OutputControlFlag = Pack->ACControlFlag;
 
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
-
-//            if(ACData->OutputChannel[i].ACVoltage == 0)
-//                power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
         }
 
         // 更新AC板数据
@@ -332,7 +328,8 @@ void send_control_pack(void)
     else
         Pack.ACControlFlag = 0x00;
 
-    Pack.ACSWControlFlag = ACData->ACEnableControl;
+    Pack.ControlFlag.ACSWControl = ACData->ACEnableControl;
+    Pack.ControlFlag.ChargerControl = ACData->ChargerControl;
 
     Pack.PackCRC = BSWAP_16(crc_cumulative_sum(&Pack, sizeof(Pack) - 2));
 
@@ -404,7 +401,8 @@ void ac_board_set_device(const char* device_name)
 }
 
 #define ACB_RECV_ALL_EVENTS      (SYNCH_ACB_RECV_EVENT | SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT \
-                                    | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT | SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT)
+                                    | SYNCH_ACB_OUTPUT_CONTROL_EVENT | SYNCH_ACB_POLL_DATA_EVENT | SYNCH_ACB_COMMUNICATION_TIMEOUT_EVENT \
+                                    | SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_CHARGER_DISABLE_EVENT)
 
 void ac_poll_timer_timeout(void *parameter)
 {
@@ -505,6 +503,22 @@ void ac_thread_entery(void *parameter)
             {
                 AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
                 ACData->ACEnableControl = DISABLE;
+
+                send_control_pack();
+            }
+
+            if(RecEvents & SYNCH_ACB_CHARGER_ENABLE_EVENT)
+            {
+                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                ACData->ChargerControl = ENABLE;
+
+                send_control_pack();
+            }
+
+            if(RecEvents & SYNCH_ACB_CHARGER_DISABLE_EVENT)
+            {
+                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                ACData->ChargerControl = DISABLE;
 
                 send_control_pack();
             }
