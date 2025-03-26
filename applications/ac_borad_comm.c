@@ -134,7 +134,7 @@ COMM_Status_e __recieve_pack(uint8_t *COMM_comm_buff)
 
     // 接受剩余的数据
     recv_data_frame(COMM_comm_buff + sizeof(PackHeader_t), PackLength);
-    mem_printfx("ac board pack=======>", COMM_comm_buff, PackLength + sizeof(PackHeader_t));
+//    mem_printfx("ac board pack=======>", COMM_comm_buff, PackLength + sizeof(PackHeader_t));
 
     /** 求和校验 */
     send_fcs = *(uint16_t*)(COMM_comm_buff + sizeof(PackHeader_t) + PackLength - 2);

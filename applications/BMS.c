@@ -411,7 +411,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     }
     slv_hdr = (BMSPackHeader_t *)BMS_comm_buff;
 
-    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
+//    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
 
     if(slv_hdr->FrameHead != BMS_FRAME_HEAD && slv_hdr->Command != cmd)
     {

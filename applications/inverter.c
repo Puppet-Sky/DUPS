@@ -108,12 +108,12 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             if(InData->PerserveData & (0x01 << 2))
                 power_board_alarm_state_update(ALARM_AC_SHORT_CIRCUIT, ALARM_SET);
 
-            LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
-            LOG_D("Frequency:    %d", InData->Frequency);
-            LOG_D("OutputVoltage:    %d", InData->OutputVoltage);
-            LOG_D("PerserveData:    %d", InData->PerserveData);
-            LOG_D("Power:    %d", InData->Power);
-            LOG_D("Temperature:    %d", InData->Temperature);
+//            LOG_D("BatteryVoltage:    %d", InData->BatteryVoltage);
+//            LOG_D("Frequency:    %d", InData->Frequency);
+//            LOG_D("OutputVoltage:    %d", InData->OutputVoltage);
+//            LOG_D("PerserveData:    %d", InData->PerserveData);
+//            LOG_D("Power:    %d", InData->Power);
+//            LOG_D("Temperature:    %d", InData->Temperature);
 
             rt_event_t SendEvent = get_synch_data_event();
             rt_event_send(SendEvent, SYNCH_INVERTER_EVENT);

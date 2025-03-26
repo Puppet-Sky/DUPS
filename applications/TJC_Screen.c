@@ -918,6 +918,10 @@ void _device_info_page_show_backgroud(void *parameter)
         lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
     }
 
+    // 显示CHIN字符
+    rt_sprintf(SendBuff, "LM11.txt=\"CHIN\"");
+    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+
     // 防止测试过程中，突发报警将显示屏切换过去
     SET_BIT(LCDDevice.LCDGloablFlag, LCD_BURST_EVENT_DISABLE_FLAG);
 }
@@ -939,6 +943,7 @@ void _device_info_page_update_data(void *parameter)
     // 显示AC板状态
     LevelMark[8] = ACData->ACSWState;
     LevelMark[9] = ACData->ACState;
+    LevelMark[11] = ACData->ChargerControl;
 
     // 读取输入寄存器
     for(int i = 0; i < sizeof(GPIOInputMapping)/sizeof(GPIOInputMapping[0]); i++)
@@ -948,7 +953,7 @@ void _device_info_page_update_data(void *parameter)
     LevelMark[14] = (uint8_t)(get_data_center_info()->OutputSlotData.OutputControlFlag);
     LevelMark[15] = ACData->OutputControlFlag;
 
-    for(int i = 0; i < 11; i++)
+    for(int i = 0; i < 12; i++)
     {
         rt_sprintf(SendBuff, GPIO_LEVEL_MARK, i, LevelMark[i]);
         lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
@@ -980,6 +985,11 @@ void _device_info_page2_show_backgroud(void *parameter)
 
     rt_sprintf(SendBuff, "page %s", DEVICE_INFO_PAGE2_I);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    // 显示CHIN字符
+    rt_sprintf(SendBuff, "LM11.txt=\"CHIN\"");
+    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+
 }
 
 #define DEVICE_INFO_PAGE2_TEMP_UPDATE    "x%d.txt=\"%d.%d℃\""
