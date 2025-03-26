@@ -495,40 +495,24 @@ void ac_thread_entery(void *parameter)
                 rt_timer_start(&ACPollTimer);
             }
 
-            if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)
+            if(RecEvents & (SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_CHARGER_DISABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT | 
+                            SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT))
             {
                 AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-                ACData->ACEnableControl = ENABLE;
 
-                send_control_pack();
-            }
+                if(RecEvents & SYNCH_ACB_CHARGER_ENABLE_EVENT)
+                    ACData->ChargerControl = ENABLE;
 
-            if(RecEvents & SYNCH_ACB_AC_SW_DISABLE_EVENT)
-            {
-                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-                ACData->ACEnableControl = DISABLE;
+                if(RecEvents & SYNCH_ACB_CHARGER_DISABLE_EVENT)
+                    ACData->ChargerControl = DISABLE;
 
-                send_control_pack();
-            }
+                if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)
+                    ACData->ACEnableControl = ENABLE;
 
-            if(RecEvents & SYNCH_ACB_CHARGER_ENABLE_EVENT)
-            {
-                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-                ACData->ChargerControl = ENABLE;
+                if(RecEvents & SYNCH_ACB_AC_SW_DISABLE_EVENT)
+                    ACData->ACEnableControl = DISABLE;
 
-                send_control_pack();
-            }
-
-            if(RecEvents & SYNCH_ACB_CHARGER_DISABLE_EVENT)
-            {
-                AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-                ACData->ChargerControl = DISABLE;
-
-                send_control_pack();
-            }
-
-            if(RecEvents & SYNCH_ACB_OUTPUT_CONTROL_EVENT)
-            {
+                
                 send_control_pack();
             }
 
