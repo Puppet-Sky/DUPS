@@ -48,7 +48,7 @@
 
 #define BMS_DEVICE_NAME         "uart5"
 
-#define BMS_POLL_INTERVAL  (2000)           //主机轮询时间间隔，单位ms
+#define BMS_POLL_INTERVAL  (500)           //主机轮询时间间隔，单位ms
 #define BMS_TIMEOUT_TICK   (100)           //通讯超时时间间隔，单位ms
 #define BMS_SYNC_SIZE      (4)
 #define BMS_COMM_BUF_SIZE  (256)            //BMS 通讯缓冲区大小
@@ -153,6 +153,7 @@ typedef enum
     ALARM_BMS_DISCHARGE_PROTECT_FAIL,       // 放电保护失效       务必保证此为最后一个
 
     // 充放电都禁止
+//    ALARM_OVERCHARGING,
     ALRAM_BMS_OVERTEMP,                     // 电池过温
     ALARM_BMS_UNDERTEMP,                    // 电池欠温
     ALARM_BMS_TEMP_OPEN_CIRCUIT,            // 电池温度采集线开路
