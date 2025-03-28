@@ -347,7 +347,7 @@ uint16_t _bms_rec_respond_msg(uint8_t *p_msg_buf, uint16_t buf_len)
         }
 
         if (wait_rec &&
-            (rt_tick_get() - start_tick > BMS_TIMEOUT_TICK))
+            (rt_tick_get() - start_tick > BMS_TIMEOUT_TICK*3))
         {
             LOG_D("BMS rcv data timeout\n");
             return RT_FALSE;
@@ -403,7 +403,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     rt_thread_delay(30);
     /* 串口接收 */
     rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
-    size = _bms_rec_respond_msg(BMS_comm_buff, BMS_COMM_BUF_SIZE);
+    size = _bms_rec_respond_msg(BMS_comm_buff, sizeof(BMSRecievePack_t));
     if (!size)
     {
         LOG_E("BMS slv do not respond\n");
@@ -411,7 +411,8 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     }
     slv_hdr = (BMSPackHeader_t *)BMS_comm_buff;
 
-//    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
+    LOG_D("BMS recv size: %d", size);
+    mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
 
     if(slv_hdr->FrameHead != BMS_FRAME_HEAD && slv_hdr->Command != cmd)
     {
