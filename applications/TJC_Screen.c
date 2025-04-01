@@ -771,8 +771,8 @@ void _show_ac_output_page1(void)
         rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, i, ACData->OutputChannel[i].ACCurrent/10);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
-        // 更新频率信息
-        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, i, ACData->OutputChannel[i].Frequncy/100);
+        // 更新频率信息，单位为0.1Hz
+        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, i, ACData->OutputChannel[i].Frequncy/10);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 
@@ -816,8 +816,8 @@ void _show_ac_output_page2(void)
         rt_sprintf(SendBuff, AC_CHANNEL_CURRENT, (i%4), ACData->OutputChannel[i].ACCurrent/10);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
-        // 更新频率信息
-        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, (i%4), ACData->OutputChannel[i].Frequncy/100);
+        // 更新频率信息，单位为0.1Hz
+        rt_sprintf(SendBuff, AC_CHANNEL_TEMP, (i%4), ACData->OutputChannel[i].Frequncy/10);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
     }
 }
