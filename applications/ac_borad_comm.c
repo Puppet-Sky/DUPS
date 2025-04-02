@@ -435,7 +435,7 @@ void ac_board_init(void)
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
     ACData->ACOutputEnable = ENABLE;
     ACData->BoardConnect = RESET;
-
+    ACData->ChargerControl = ENABLE;
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
