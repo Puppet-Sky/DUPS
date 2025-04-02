@@ -341,8 +341,8 @@ rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm)
     if(Alarm->AlarmFlag == ALARM_SET_LOCK)
         return RT_ERROR;
 
-    // 报警三秒内，不能消警
-    if(rt_tick_get() - Alarm->TriggerTimestamp < 3000)
+    // 报警10秒内，不能消警
+    if(rt_tick_get() - Alarm->TriggerTimestamp < 10000)
         return RT_ERROR;
 
     if(rt_tick_get() - Alarm->FirstTriggerTime > 20000)

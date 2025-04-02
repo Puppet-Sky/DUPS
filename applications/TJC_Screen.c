@@ -1724,7 +1724,7 @@ void __burst_event_handle(void)
     uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
 
     // 屏蔽一些不需要的“报警”
-    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE));
+    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE) | (0x0001 << ALARM_LOW_CAPCITY) | (0x0001 << ALARM_BMS_COMMUNICATION));
 
     // 检测是否新的标志位置高了 触发突发切换
     if(NewTriggleFlag)
@@ -1784,8 +1784,8 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.timeout = __lcd_nop_page;
             break;
         case LCD_MENU_PAGE:
-            LCDDevice.add_key = _menu_page_add_key;
-            LCDDevice.del_key = _menu_page_del_key;
+            LCDDevice.add_key = _menu_page_del_key;
+            LCDDevice.del_key = _menu_page_add_key;
             LCDDevice.show_background = _menu_page_show_backgroud;
             LCDDevice.s1_key = _menu_page_s1_key;
             LCDDevice.s2_key = _menu_page_s2_key;
@@ -1837,8 +1837,8 @@ void lcd_page_switch(LCDPage_e Page)
         case LCD_SLOT_CONTROL_PAGE:
             LCDDevice.show_background = _slot_control_info_page_show_backgroud;
             LCDDevice.update_page = _slot_control_info_page_update_data;
-            LCDDevice.add_key = _slot_control_info_page_add_key;
-            LCDDevice.del_key = _slot_control_info_page_del_key;
+            LCDDevice.add_key = _slot_control_info_page_del_key;
+            LCDDevice.del_key = _slot_control_info_page_add_key;
             LCDDevice.s1_key = _slot_control_info_page_s1_key;
             break;
 
@@ -1846,8 +1846,8 @@ void lcd_page_switch(LCDPage_e Page)
         case LCD_AC_OUTPUT_CONTROL_PAGE:
             LCDDevice.show_background = _ac_output_info_page_show_backgroud;
             LCDDevice.update_page = _ac_output_info_page_update_data;
-            LCDDevice.add_key = _ac_output_info_page_add_key;
-            LCDDevice.del_key = _ac_output_info_page_del_key;
+            LCDDevice.add_key = _ac_output_info_page_del_key;
+            LCDDevice.del_key = _ac_output_info_page_add_key;
             LCDDevice.s1_key = _ac_output_info_page_s1_key;
             break;
 

@@ -316,8 +316,8 @@ ALARAM_SETTING_MAPPING(3, 60000),           // 电池过温
 ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
 ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
-ALARAM_SETTING_MAPPING(1, 60000),           // 输出短路
-ALARAM_SETTING_MAPPING(5, 60000)            // BMS通讯故障
+ALARAM_SETTING_MAPPING(3, 60000),           // 输出短路
+ALARAM_SETTING_MAPPING(10, 60000)            // BMS通讯故障
 };
 
 // 初始化功率板结构体
