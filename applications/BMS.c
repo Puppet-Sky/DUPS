@@ -83,12 +83,84 @@ rt_bool_t _bms_send_one_frame_data(const void* data_buf, uint16_t data_len)
     return (!left_size) ? RT_TRUE : RT_FALSE;
 }
 
+uint8_t first_adjust = 0;
+uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
+{
+    static uint8_t HD1 = RESET;
+    static uint8_t HD2 = RESET;
+    static uint8_t HD3 = RESET;
+    static rt_tick_t AdjustTick = 0;
+
+    uint8_t SOC_t = 0;
+    Power_Board_e State = get_data_center_info()->PowerBoardData.DeviceStatus;
+    uint8_t ACState = get_data_center_info()->ACData.ACState;
+
+    if(first_adjust == 0)
+    {
+        first_adjust = 1;
+        return ActualSOC;
+    }
+    if(State == POWER_BOARD_NORMAL)
+    {
+        SOC_t = DisplaySOC;
+        HD1 = SET;
+        HD2 = RESET;
+        HD3 = RESET;
+
+        return SOC_t;
+    }
+    else if((HD1 == SET && State == POWER_BOARD_CHARGE) || HD2 == SET)
+    {
+        if(DisplaySOC == 100)
+        {
+            SOC_t = 99;
+            HD1 = RESET;
+            HD2 = SET;
+
+            return SOC_t;
+        }
+        // 第二态浮充，需要实时更新
+        else
+        {
+            HD1 = RESET;
+            HD2 = RESET;
+            HD3 = SET;
+        }
+    }
+
+    if(ACState != SET)
+    {
+        HD1 = RESET;
+        HD2 = RESET;
+        HD3 = RESET;
+    }
+
+    if(HD1 != SET && HD2 != SET)
+    {
+        if(rt_tick_get() - AdjustTick >  2*60*1000)
+        {
+            if(DisplaySOC > ActualSOC && HD3 != SET)
+                SOC_t = ActualSOC - 1;
+            else if(DisplaySOC < ActualSOC)
+                SOC_t = ActualSOC + 1;
+
+            AdjustTick = rt_tick_get();
+        }
+    }
+
+    return SOC_t;
+}
+
 void update_data_center_from_bms(BMS_Data_t *Data)
 {
     BMS_Data_t *CenterData = &get_data_center_info()->BMSData;
     rt_event_t Event = get_synch_data_event();
 
+    uint8_t SOC_t = _adjust_soc(Data->bat_capiaity, CenterData->bat_capiaity);
+
     *CenterData = *Data;
+    CenterData->bat_capiaity = SOC_t;
+
     rt_event_send(Event, SYNCH_BMS_EVENT);
 }
 
