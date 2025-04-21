@@ -91,7 +91,7 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
     static uint8_t HD3 = RESET;
     static rt_tick_t AdjustTick = 0;
 
-    uint8_t SOC_t = 0;
+    uint8_t SOC_t = DisplaySOC;
     Power_Board_e State = get_data_center_info()->PowerBoardData.DeviceStatus;
     uint8_t ACState = get_data_center_info()->ACData.ACState;
 
@@ -137,12 +137,12 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
 
     if(HD1 != SET && HD2 != SET)
     {
-        if(rt_tick_get() - AdjustTick >  2*60*1000)
+        if(rt_tick_get() - AdjustTick >  10*1000)
         {
             if(DisplaySOC > ActualSOC && HD3 != SET)
-                SOC_t = ActualSOC - 1;
+                SOC_t = DisplaySOC - 1;
             else if(DisplaySOC < ActualSOC)
-                SOC_t = ActualSOC + 1;
+                SOC_t = DisplaySOC + 1;
 
             AdjustTick = rt_tick_get();
         }
