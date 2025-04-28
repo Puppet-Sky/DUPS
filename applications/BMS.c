@@ -128,7 +128,8 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
         }
     }
 
-    if(ACState != SET || State == POWER_BOARD_MAINTAIN_DISCHARGE)
+    // 在交流断开或者强制放电或者低电量时强制进行电量更新
+    if(ACState != SET || (State == POWER_BOARD_MAINTAIN_DISCHARGE || State == POWER_BOARD_LOW_POWER))
     {
         HD1 = RESET;
         HD2 = RESET;
@@ -137,7 +138,7 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
 
     if(HD1 != SET && HD2 != SET)
     {
-        if(rt_tick_get() - AdjustTick >  10*1000)
+        if(rt_tick_get() - AdjustTick >  60*1000)
         {
             if(DisplaySOC > ActualSOC && HD3 != SET)
                 SOC_t = DisplaySOC - 1;
