@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    114
+#define     POWER_BOARD_SOFTWARE_VERSION    115
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader

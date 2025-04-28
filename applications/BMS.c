@@ -102,7 +102,7 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
     }
     if(State == POWER_BOARD_NORMAL)
     {
-        SOC_t = DisplaySOC;
+        SOC_t = (ActualSOC >= DisplaySOC) ? ActualSOC : DisplaySOC;
         HD1 = SET;
         HD2 = RESET;
         HD3 = RESET;
@@ -128,7 +128,7 @@ uint8_t _adjust_soc(uint8_t ActualSOC, uint8_t DisplaySOC)
         }
     }
 
-    if(ACState != SET)
+    if(ACState != SET || State == POWER_BOARD_MAINTAIN_DISCHARGE)
     {
         HD1 = RESET;
         HD2 = RESET;
@@ -301,13 +301,18 @@ void upper_analyse(void *data)
     }
 
     // 判定充满状态
+    uint8_t ACState = get_data_center_info()->ACData.ACState;
+    Power_Board_e State = get_data_center_info()->PowerBoardData.DeviceStatus;
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
             (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
     {
         RunningData->FullCapFlag = SET;
+
+        if(ACState != SET || State == POWER_BOARD_MAINTAIN_DISCHARGE)
+            RunningData->FullCapFlag = RESET;
     }
     // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
-    else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
+    else if((Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET))
     {
         RunningData->FullCapFlag = RESET;
     }
