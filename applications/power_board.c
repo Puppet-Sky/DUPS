@@ -52,6 +52,7 @@ typedef struct Power_Baord_Info
     int BMSStatus;                          // BMS状态
 
     rt_tick_t FloatChargeTick;              // 浮充状态计时器
+    rt_tick_t ChargerErrorTick;             // 充电器故障计时器
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
@@ -339,6 +340,7 @@ void __init_power_board(void)
     PowerBaordInfo.ChargeControlFlag = 0;
     PowerBaordInfo.DischargeControlFlag = 0;            // 将控制标志位置位后，执行对应的引脚控制
     PowerBaordInfo.FloatChargeTick = rt_tick_get();
+    PowerBaordInfo.ChargerErrorTick = 0;
     // 初始化本安输出槽
     slot_init();
 
@@ -818,6 +820,12 @@ void __state_transform(void)
             PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
+
+        case POWER_BOARD_CHARGER_ERROR:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;   
+            PowerBaordInfo.ChargerControl = DISABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
         default:
             break;
     }
@@ -866,24 +874,50 @@ void power_baord_state_normal_transform(void)
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-            if(OldStatus != PowerBaordInfo.DeviceStatus)
-            {
-                PowerBaordInfo.FloatChargeTick = rt_tick_get();
-            }
         }
 
         // 当电池充满后且检测到交流输入时，设置为外部供电状态
         else if(IS_BATTERY_FULL_SET() && IS_AC_INPUT_ENABLE())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
-            if(OldStatus != PowerBaordInfo.DeviceStatus)
-            {
-                PowerBaordInfo.FloatChargeTick = rt_tick_get();
-            }
         }
         else if(IS_AC_INPUT_ENABLE())
         {
-            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+            // 当从其他状态切换到充电状态时，直接为充电状态, 充电故障计时设为0
+            if(PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGER_ERROR && PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGE)
+            {
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+                PowerBaordInfo.ChargerErrorTick = 0;
+            }
+            
+            if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGE)
+            {
+                /* 当处于充电状态时，但无检测到充电电流，开始计时，超过10s, 进入充电器孤战状态，尝试重启充电机*/
+                if(get_data_center_info()->BMSData.bat_charge_current < 500)
+                {
+                    // 首次检测到时，进行记录
+                    if(PowerBaordInfo.ChargerErrorTick == 0)
+                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+
+                    // 满足计时，状态切换为充电器故障状态
+                    if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
+                    {
+                        PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+                    }
+                }
+            }
+
+            else if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGER_ERROR)
+            {
+                // 退回充电状态，打开充电机输入
+                if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) || 
+                    get_data_center_info()->BMSData.bat_charge_current > 500)
+                {
+                    PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+                    PowerBaordInfo.ChargerErrorTick = 0;
+                }
+            }
         }
         else
         {
@@ -909,6 +943,7 @@ void power_baord_state_normal_transform(void)
         }
     }
 
+// 当处于充电器故障时需要进行控制更新
  UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
             {
                 PowerBaordInfo.DeviceStatusFlag = SET;
