@@ -64,28 +64,24 @@ int modbus_output_control_callback(m_uint16_t RegisterData)
 {
     rt_event_t ReEvent = get_synch_data_event();
     AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-    Output_Slot_Data_t *SlotData = &get_data_center_info()->OutputSlotData;
 
     // 检验数据
     if(!IS_FUNCTIONAL_STATE(RegisterData) || RegisterData == ACData->ACOutputEnable)
         return 0;
 
+    // 设置输出控制标志
     if(RegisterData == DISABLE)
     {
         ACData->ACOutputEnable = DISABLE;
-        SlotData->SlotOutputEnable = DISABLE;
     }
     else
     {
         ACData->ACOutputEnable = ENABLE;
-        SlotData->SlotOutputEnable = ENABLE;
     }
 
 
     rt_event_send(ReEvent, SYNCH_ACB_OUTPUT_CONTROL_EVENT);
 
-    ReEvent  = get_modbus_control_event();
-    rt_event_send(ReEvent, MODBUS_CONTROL_SLOT_CONTROL_EVENT);
     return 0;
 }
 

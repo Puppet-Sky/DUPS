@@ -27,6 +27,9 @@ typedef struct Power_Baord_Info
     unsigned int ACInputEnable :1;              // 交流输入控制状态
     unsigned int HisACInputEnbale :1;           // 历史交流输入控制状态
 
+    unsigned int ChargerControl :1;             // 充电器控制状态
+    unsigned int HisChargerControl :1;          // 历史充电器控制状态
+
     unsigned int ChargeEnable :1;               // 充电开关使能
     unsigned int DischargEnable :1;             // 放电开关使能
 
@@ -48,6 +51,8 @@ typedef struct Power_Baord_Info
     Power_Board_e DeviceStatus;             // 设备状态
     int BMSStatus;                          // BMS状态
 
+    rt_tick_t FloatChargeTick;              // 浮充状态计时器
+    rt_tick_t ChargerErrorTick;             // 充电器故障计时器
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
@@ -59,6 +64,13 @@ typedef struct Power_Baord_Info
     struct Power_Board_Alarm AlarmStatus[ALARM_ALL];   //所有的报警状态
 } Power_Baord_Info_t;
 #pragma pack()
+
+#define IS_MAINTAIN_DISCHARGE_SET()             (PowerBaordInfo.MaintainDischargeFlag == SET)       // 是否设置维护放电
+#define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
+#define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
+#define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
+#define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
+
 
 Power_Baord_Info_t PowerBaordInfo;
 struct rt_timer TempSampleTimer;
@@ -88,15 +100,40 @@ void update_acb_acstatus(uint8_t Flag1, uint8_t Flag2)
  * 控制充电机开关
  * @param State
  */
+struct rt_timer ChargeControlTimer;
+void charge_control_timeout_func(void *parameter)
+{
+    if(PowerBaordInfo.ChargeEnable == ENABLE)
+        ENABLE_BATTERY_CHARGING();
+    else
+        DISABLE_CHAGRE_PRE_CONTROL();
+}
+
 void charger_control(FunctionalState State)
 {
+    rt_tick_t TimeoutTick;
     if(State == PowerBaordInfo.HisChargeEnable)
         return;
 
-    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE)
-        ENABLE_BATTERY_CHARGING();
+    if(PowerBaordInfo.ChargeEnable == ENABLE && PowerBaordInfo.ChargeControlFlag == 0 && PowerBaordInfo.ModbusChargeControl == ENABLE && !IS_BATTERY_FULL_SET())
+    {
+        TimeoutTick = 5000;
+        ENABLE_CHARGE_PRE_CONTROL();
+    }
     else
+    {
+        TimeoutTick = 5000;
         DISABLE_BATTERY_CHARGING();
+    }
+
+    rt_timer_stop(&ChargeControlTimer);
+    rt_timer_control(&ChargeControlTimer, RT_TIMER_CTRL_SET_TIME, &TimeoutTick);
+
+    if(rt_timer_control(&ChargeControlTimer, RT_TIMER_CTRL_GET_STATE, &TimeoutTick) == RT_EOK)
+    {
+        if(TimeoutTick == RT_TIMER_FLAG_DEACTIVATED)
+            rt_timer_start(&ChargeControlTimer);
+    }
 
     PowerBaordInfo.HisChargeEnable = State;
 }
@@ -119,9 +156,9 @@ void battery_timeout_func(void *parameter)
     }
     else
     {
-        DISABLE_BATTERY_OUTPUT();
-
+    
         DISABLE_PRECHARGE_CONTROL();
+        DISABLE_INVERTER_OUTPUT();
     }
 
 }
@@ -136,7 +173,6 @@ void inverter_control(FunctionalState State)
     {
         TimeoutTick = 5000;
 
-        DISABLE_INVERTER_OUTPUT();
         ENABLE_PRECHARGE_CONTROL();
 
         rt_timer_stop(&BatteryControlTimer);
@@ -151,7 +187,6 @@ void inverter_control(FunctionalState State)
     else
     {
         TimeoutTick = 2500;
-
         DISABLE_INVERTER_OUTPUT();
 
         // 停止前一阶段
@@ -171,13 +206,13 @@ void inverter_control(FunctionalState State)
 
 void __exter_pin_control(void)
 {
+    rt_event_t SendEvent = get_synch_data_event();
     charger_control(PowerBaordInfo.ChargeEnable);
     inverter_control(PowerBaordInfo.DischargEnable);
 
+    // 发送交流输入控制
     if(PowerBaordInfo.HisACInputEnbale != PowerBaordInfo.ACInputEnable)
     {
-        rt_event_t SendEvent = get_synch_data_event();
-
         // 交流切换控制
         if(PowerBaordInfo.ACInputEnable == ENABLE)
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
@@ -185,6 +220,19 @@ void __exter_pin_control(void)
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
 
         PowerBaordInfo.HisACInputEnbale = PowerBaordInfo.ACInputEnable;
+    }
+
+    // 发送充电器控制事件
+    if(PowerBaordInfo.HisChargerControl != PowerBaordInfo.ChargerControl)
+    {
+        // 充电器控制
+        if(PowerBaordInfo.ChargerControl == ENABLE)
+            rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+        else
+            rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+
+
+        PowerBaordInfo.HisChargerControl = PowerBaordInfo.ChargerControl;
     }
 }
 
@@ -277,9 +325,12 @@ ALARAM_SETTING_MAPPING(3, 60000)            // BMS通讯故障
 void __init_power_board(void)
 {
     rt_timer_init(&BatteryControlTimer, "DSGT", battery_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
+    rt_timer_init(&ChargeControlTimer, "DSGT", charge_control_timeout_func, RT_NULL, 2000, RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     PowerBaordInfo.ACInputEnable = ENABLE;
     PowerBaordInfo.HisACInputEnbale = ENABLE;
+    PowerBaordInfo.ChargerControl = ENABLE;
+    PowerBaordInfo.HisChargerControl = ENABLE;
     PowerBaordInfo.ChargeEnable = ENABLE;
     PowerBaordInfo.DischargEnable = ENABLE;
     PowerBaordInfo.HisChargeEnable = DISABLE;
@@ -288,10 +339,15 @@ void __init_power_board(void)
     PowerBaordInfo.ModbusDischargeControl = ENABLE;
     PowerBaordInfo.ChargeControlFlag = 0;
     PowerBaordInfo.DischargeControlFlag = 0;            // 将控制标志位置位后，执行对应的引脚控制
+    PowerBaordInfo.FloatChargeTick = rt_tick_get();
+    PowerBaordInfo.ChargerErrorTick = 0;
     // 初始化本安输出槽
     slot_init();
 
     rt_memset(PowerBaordInfo.AlarmStatus, 0, sizeof(PowerBaordInfo.AlarmStatus));
+
+    if(gpio_read_input(AC_SW_IN) == GPIO_PIN_SET)
+        maintainous_discharge_control(ENABLE);
 
     __exter_pin_control();
 
@@ -650,11 +706,6 @@ void event_interrupt_handle(void)
 }
 
 // 状态机为 NORMAL时的状态切换函数
-#define IS_MAINTAIN_DISCHARGE_SET()             (PowerBaordInfo.MaintainDischargeFlag == SET)       // 是否设置维护放电
-#define IS_CHARGE_CONTROL_ENABLE()              (PowerBaordInfo.ChargeControlFlag == 0)             // 是否允许打开充电开关
-#define IS_DISCHARGE_CONTROL_ENABLE()           (PowerBaordInfo.DischargeControlFlag == 0)          // 是否允许打开放电开关
-#define IS_AC_INPUT_ENABLE()                    (PowerBaordInfo.ACInputStatus == SET)               // 是否有外部交流输入
-#define IS_BATTERY_FULL_SET()                   (get_data_center_info()->RunningParameter.FullCapFlag == SET) // 电池是否满电
 
 #if 0
 void power_baord_state_normal_transform(void)
@@ -724,6 +775,62 @@ void power_baord_state_normal_transform(void)
 }
 
 #else
+void __state_transform(void)
+{
+    switch(PowerBaordInfo.DeviceStatus)
+    {
+        case POWER_BOARD_BATTERY_ERROR:
+        case POWER_BOARD_CONTROLED_CHARGE_DISCHARGE:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+            break;
+
+        case POWER_BOARD_MAINTAIN_DISCHARGE:
+            /* 交流继电器不控制关闭*/
+            PowerBaordInfo.ACInputEnable = DISABLE;
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
+            break;
+
+        case POWER_BOARD_CHARGING_ALARM:
+        case POWER_BOARD_NORMAL:
+        case POWER_BAORD_CONTROLED_CHARGE:
+            PowerBaordInfo.ChargeEnable = DISABLE;
+            PowerBaordInfo.ChargerControl = DISABLE;
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            break;
+
+        case POWER_BOARD_LOW_POWER:
+        case POWER_BOARD_DISCHARGING_ALARM:
+        case POWER_BOARD_CONTROLED_DISCHARGE:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;
+            PowerBaordInfo.ChargerControl = ENABLE;
+            PowerBaordInfo.DischargEnable = DISABLE;
+            break;
+
+        case POWER_BOARD_CHARGE:
+        case POWER_BOARD_DISCHARG:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;   
+            PowerBaordInfo.ChargerControl = ENABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+            break;
+
+        case POWER_BOARD_CHARGER_ERROR:
+            PowerBaordInfo.ACInputEnable = ENABLE;
+            PowerBaordInfo.ChargeEnable = ENABLE;   
+            PowerBaordInfo.ChargerControl = DISABLE;
+            PowerBaordInfo.DischargEnable = ENABLE;
+        default:
+            break;
+    }
+}
+
 void power_baord_state_normal_transform(void)
 {
     Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
@@ -732,27 +839,19 @@ void power_baord_state_normal_transform(void)
     if (!IS_DISCHARGE_CONTROL_ENABLE() && !IS_CHARGE_CONTROL_ENABLE())
     {
         PowerBaordInfo.DeviceStatus = POWER_BOARD_BATTERY_ERROR;
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = DISABLE;
-        PowerBaordInfo.DischargEnable = DISABLE;
         goto UPDATE;
     }
     // 充电禁止
     else if(!IS_CHARGE_CONTROL_ENABLE())
     {
-        PowerBaordInfo.ChargeEnable = DISABLE;
 
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-            PowerBaordInfo.ACInputEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
         }
         else
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGING_ALARM;
-            PowerBaordInfo.ACInputEnable = ENABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
         }
     }
 
@@ -767,35 +866,58 @@ void power_baord_state_normal_transform(void)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_DISCHARGING_ALARM;
         }
-
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = ENABLE;
-        PowerBaordInfo.DischargEnable = DISABLE;
-
     }
 
     // 正常状态切换
     else
     {
-        PowerBaordInfo.ACInputEnable = ENABLE;
-        PowerBaordInfo.ChargeEnable = ENABLE;
-        PowerBaordInfo.DischargEnable = ENABLE;
         if(IS_MAINTAIN_DISCHARGE_SET())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_MAINTAIN_DISCHARGE;
-            PowerBaordInfo.ACInputEnable = DISABLE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
         }
 
         // 当电池充满后且检测到交流输入时，设置为外部供电状态
         else if(IS_BATTERY_FULL_SET() && IS_AC_INPUT_ENABLE())
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_NORMAL;
-            PowerBaordInfo.ChargeEnable = DISABLE;
         }
         else if(IS_AC_INPUT_ENABLE())
         {
-            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+            // 当从其他状态切换到充电状态时，直接为充电状态, 充电故障计时设为0
+            if(PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGER_ERROR && PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGE)
+            {
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+                PowerBaordInfo.ChargerErrorTick = 0;
+            }
+            
+            if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGE)
+            {
+                /* 当处于充电状态时，但无检测到充电电流，开始计时，超过10s, 进入充电器孤战状态，尝试重启充电机*/
+                if(get_data_center_info()->BMSData.bat_charge_current < 500)
+                {
+                    // 首次检测到时，进行记录
+                    if(PowerBaordInfo.ChargerErrorTick == 0)
+                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+
+                    // 满足计时，状态切换为充电器故障状态
+                    if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
+                    {
+                        PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+                    }
+                }
+            }
+
+            else if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGER_ERROR)
+            {
+                // 退回充电状态，打开充电机输入
+                if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) || 
+                    get_data_center_info()->BMSData.bat_charge_current > 500)
+                {
+                    PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+                    PowerBaordInfo.ChargerErrorTick = 0;
+                }
+            }
         }
         else
         {
@@ -810,24 +932,22 @@ void power_baord_state_normal_transform(void)
         if(PowerBaordInfo.ModbusDischargeControl == DISABLE && PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_CHARGE_DISCHARGE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusDischargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CONTROLED_DISCHARGE;
-            PowerBaordInfo.DischargEnable = DISABLE;
         }
         else if(PowerBaordInfo.ModbusChargeControl == DISABLE)
         {
             PowerBaordInfo.DeviceStatus = POWER_BAORD_CONTROLED_CHARGE;
-            PowerBaordInfo.ChargeEnable = DISABLE;
         }
     }
 
+// 当处于充电器故障时需要进行控制更新
  UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
             {
                 PowerBaordInfo.DeviceStatusFlag = SET;
+                __state_transform();
                 __exter_pin_control();
             }
 }

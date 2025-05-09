@@ -53,7 +53,7 @@ static uint16_t __modbus_rec_one_frame_data(const void* data_buf,
         if (ret <= 0)
         {
             /* 在10ms内没有接收到数据认为接收完一帧数据 */
-            if (rt_tick_get() - pause_time > 100)
+            if (rt_tick_get() - pause_time > 200)
             {
                 break;
             }
@@ -344,6 +344,7 @@ void modbus_thread_entry(void *parameter)
                 _modbus_poll_data();
                 // 防止串口数据二次唤醒事件
                 rt_event_recv(ReEvent, MODBUS_UPPER_POLL_DATA_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, RT_WAITING_NO, RT_NULL);
+                get_data_center_info()->RunningParameter.GatewayTick = rt_tick_get();
             }
 
             if(Recieves & MODBUS_REGISTER_BMS_UPDATE)

@@ -110,9 +110,10 @@ void _update_bms_comm_status(BMS_Status_e Status)
             power_board_alarm_state_update(ALARM_BMS_COMMUNICATION_ERROR, ALARM_SET);
             get_data_center_info()->RunningParameter.BMSStatus = Status;
             uint8_t ACState = get_data_center_info()->ACData.ACState;
+            uint8_t ACBaordState = get_data_center_info()->ACData.BoardConnect;
             
             // 检查是否有交流输入
-            if(ACState != SET && !bms.shutdown_flag)
+            if((ACState == RESET || ACBaordState == RESET)&& !bms.shutdown_flag)
             {
                 // 无交流输入时启动关机计时
                 bms.shutdown_flag = RT_TRUE;
@@ -140,7 +141,7 @@ void upper_analyse(void *data)
     // 过充报警
     if(IS_BAT_OVERCHARGE_ALARM_SET(Pack->Data.abnormal_alarm))
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_SET);
-    else if(Pack->Data.bat_discharge_current > 1000)
+    else
         power_board_alarm_state_update(ALARM_BMS_CHARGE_PROTECT, ALARM_CLEAR_FORCE);
 
     //充电保护失效报警
@@ -403,7 +404,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     rt_thread_delay(30);
     /* 串口接收 */
     rt_memset(BMS_comm_buff, 0, BMS_COMM_BUF_SIZE);
-    size = _bms_rec_respond_msg(BMS_comm_buff, BMS_COMM_BUF_SIZE);
+    size = _bms_rec_respond_msg(BMS_comm_buff, sizeof(BMSRecievePack_t));
     if (!size)
     {
         LOG_E("BMS slv do not respond\n");
@@ -411,6 +412,7 @@ static BMS_Status_e _gas_individual_comm(uint8_t cmd, uint8_t *p_data, uint16_t 
     }
     slv_hdr = (BMSPackHeader_t *)BMS_comm_buff;
 
+    LOG_D("BMS recv size: %d", size);
     mem_printfx("BMS recieve buff: ", BMS_comm_buff, size);
 
     if(slv_hdr->FrameHead != BMS_FRAME_HEAD && slv_hdr->Command != cmd)
@@ -565,7 +567,10 @@ void bms_thread_entry(void *parameter)
             {
 
                 if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == SET)
+                {
+                    bms.shutdown_flag = RESET;
                     return;
+                }
 
                 LOG_E("BMS communication timeout, system shutdown!");
                 // 执行关机

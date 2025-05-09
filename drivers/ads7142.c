@@ -185,15 +185,15 @@ uint8_t ads7142_sample(i2c_struct_t port, uint16_t *Voltage, uint16_t *Current)
     error |= ads7142_register_single_write(port, ADS7142_REG_START_SEQUENCE, ADS7142_VAL_START_SEQUENCE);
     ch0_convert = (uint16_t)(accch0MSB << 8) | accch0LSB;   //高8位左移8位后 或 低8位，合并为16位表示的数
     ch1_convert = (uint16_t)(accch1MSB << 8) | accch1LSB;
-    LOG_D("ads_ch0_convert = %d  ads_ch1_convert = %d",ch0_convert,ch1_convert);
-    LOG_D("ACC COUNT = %d", ACC_Count);
+//    LOG_D("ads_ch0_convert = %d  ads_ch1_convert = %d",ch0_convert,ch1_convert);
+//    LOG_D("ACC COUNT = %d", ACC_Count);
 
     if(ACC_Count == 0)
         return ERROR;
 
     ch0_convert = Voltage_calculate(ch0_convert, ACC_Count);
     ch1_convert = Current_calculate(ch1_convert, ACC_Count);
-    LOG_D("Voltage = %dmV  Current = %dmA",ch0_convert,ch1_convert);
+//    LOG_D("Voltage = %dmV  Current = %dmA",ch0_convert,ch1_convert);
 
     if(error == ERROR)
         return ERROR;

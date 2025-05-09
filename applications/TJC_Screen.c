@@ -205,7 +205,7 @@ void _battery_info_page_s1_key(void *paramter)
 
 
 char *DeviceStatusMap[] = {"外部供电状态", "充电状态", "放电状态", "维护放电状态", "低电量状态", "电池充电受控", "电池放电受控", "电池充放电受控",
-        "电池充电报警", "电池放电报警", "电池故障"};
+        "电池充电报警", "电池放电报警", "电池故障", "浮充状态", "充电器故障"};
 void __battery_info_page_update_devcie_status(void)
 {
     char SendBuff[40] = {0};
@@ -688,7 +688,6 @@ void _slot_control_info_page_s1_key(void *parameter)
 #define AC_CHANNEL_NUM_NUM              "t%d.txt=\"%d\""
 #define AC_CHANNEL_NUM_CHAR             "t%d.txt=\"未启用\""
 #define AC_CHANNEL_SWITCH               "sw%d.val=%d"
-#define AC_CHANNEL_SWITCH_ERROR         "sw%d.bco2=%d"
 #define AC_CHANNEL_VOLTAGE              "tv%d.val=%d"
 #define AC_CHANNEL_CURRENT              "tc%d.val=%d"
 #define AC_CHANNEL_TEMP                 "tt%d.val=%d"
@@ -734,12 +733,7 @@ void _show_ac_output_page1(void)
             rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 1);
         else
             rt_sprintf(SendBuff, AC_CHANNEL_SWITCH, i, 0);
-        lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
-        if(ACData->ErrorFlag & (0x0001 << i))
-            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH_ERROR, i, COLOR_RED);
-        else
-            rt_sprintf(SendBuff, AC_CHANNEL_SWITCH_ERROR, i, COLOR_GREEN);
         lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
         // 更新电压信息
@@ -838,11 +832,11 @@ void _ac_output_info_page_del_key(void *parameter)
     char SendBuff[30];
 
 
-    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_BLACK);
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_BLACK);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
     ACChannelNums = (ACChannelNums + 7)%8;
-    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, ACChannelNums, TXT_GREEN);
+    rt_sprintf(SendBuff, AC_CHANNEL_SET_TXT_COLOR, (ACChannelNums%4), TXT_GREEN);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 }
 
@@ -897,6 +891,10 @@ void _device_info_page_show_backgroud(void *parameter)
         lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
     }
 
+    // 显示CHIN字符
+    rt_sprintf(SendBuff, "LM11.txt=\"CHIN\"");
+    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+
     // 防止测试过程中，突发报警将显示屏切换过去
     SET_BIT(LCDDevice.LCDGloablFlag, LCD_BURST_EVENT_DISABLE_FLAG);
 }
@@ -918,6 +916,7 @@ void _device_info_page_update_data(void *parameter)
     // 显示AC板状态
     LevelMark[8] = ACData->ACSWState;
     LevelMark[9] = ACData->ACState;
+    LevelMark[11] = ACData->ChargerControl;
 
     // 读取输入寄存器
     for(int i = 0; i < sizeof(GPIOInputMapping)/sizeof(GPIOInputMapping[0]); i++)
@@ -927,7 +926,7 @@ void _device_info_page_update_data(void *parameter)
     LevelMark[14] = (uint8_t)(get_data_center_info()->OutputSlotData.OutputControlFlag);
     LevelMark[15] = ACData->OutputControlFlag;
 
-    for(int i = 0; i < 11; i++)
+    for(int i = 0; i < 12; i++)
     {
         rt_sprintf(SendBuff, GPIO_LEVEL_MARK, i, LevelMark[i]);
         lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
@@ -959,6 +958,11 @@ void _device_info_page2_show_backgroud(void *parameter)
 
     rt_sprintf(SendBuff, "page %s", DEVICE_INFO_PAGE2_I);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
+
+    // 显示CHIN字符
+    rt_sprintf(SendBuff, "LM11.txt=\"CHIN\"");
+    lcd_send_buff((uint8_t *)SendBuff, rt_strlen(SendBuff));
+
 }
 
 #define DEVICE_INFO_PAGE2_TEMP_UPDATE    "x%d.txt=\"%d.%d℃\""
@@ -1581,10 +1585,14 @@ void _device_setting_page_s2_key(void *parameter)
 void __update_title_info(void)
 {
     char SendBuff[20] = {0};
+    uint8_t Flag = SET;
 
     Device_Running_Parameter_t Data = get_data_center_info()->RunningParameter;
 
-    rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 0, (Data.GatewayStatus == GATEWAY_NORMAL)?0:1);
+    if(rt_tick_get() - Data.GatewayTick > 30*1000)
+        Flag = RESET;
+
+    rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 0, (Flag == SET)?0:1);
     lcd_send_buff(SendBuff, rt_strlen(SendBuff));
 
     rt_sprintf(SendBuff, TITLE_BUTTON_SWITCH, 1, (Data.BMSStatus == BMS_NORMAL)?0:1);
@@ -1689,7 +1697,7 @@ void __burst_event_handle(void)
     uint32_t NewTriggleFlag = (CurrentFlag ^ TempFlag) & (~CurrentFlag);
 
     // 屏蔽一些不需要的“报警”
-    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE));
+    NewTriggleFlag &= ~((0x0001 << ALARM_DEVICE_SLEEP_MODE) | (0x0001 << ALARM_LOW_CAPCITY) | (0x0001 << ALARM_BMS_COMMUNICATION_ERROR));
 
     // 检测是否新的标志位置高了 触发突发切换
     if(NewTriggleFlag)
@@ -1749,8 +1757,8 @@ void lcd_page_switch(LCDPage_e Page)
             LCDDevice.timeout = __lcd_nop_page;
             break;
         case LCD_MENU_PAGE:
-            LCDDevice.add_key = _menu_page_add_key;
-            LCDDevice.del_key = _menu_page_del_key;
+            LCDDevice.add_key = _menu_page_del_key;
+            LCDDevice.del_key = _menu_page_add_key;
             LCDDevice.show_background = _menu_page_show_backgroud;
             LCDDevice.s1_key = _menu_page_s1_key;
             LCDDevice.s2_key = _menu_page_s2_key;
@@ -1802,8 +1810,8 @@ void lcd_page_switch(LCDPage_e Page)
         case LCD_SLOT_CONTROL_PAGE:
             LCDDevice.show_background = _slot_control_info_page_show_backgroud;
             LCDDevice.update_page = _slot_control_info_page_update_data;
-            LCDDevice.add_key = _slot_control_info_page_add_key;
-            LCDDevice.del_key = _slot_control_info_page_del_key;
+            LCDDevice.add_key = _slot_control_info_page_del_key;
+            LCDDevice.del_key = _slot_control_info_page_add_key;
             LCDDevice.s1_key = _slot_control_info_page_s1_key;
             break;
 
@@ -1811,8 +1819,8 @@ void lcd_page_switch(LCDPage_e Page)
         case LCD_AC_OUTPUT_CONTROL_PAGE:
             LCDDevice.show_background = _ac_output_info_page_show_backgroud;
             LCDDevice.update_page = _ac_output_info_page_update_data;
-            LCDDevice.add_key = _ac_output_info_page_add_key;
-            LCDDevice.del_key = _ac_output_info_page_del_key;
+            LCDDevice.add_key = _ac_output_info_page_del_key;
+            LCDDevice.del_key = _ac_output_info_page_add_key;
             LCDDevice.s1_key = _ac_output_info_page_s1_key;
             break;
 

@@ -73,6 +73,7 @@ const struct GPIO_config GPIOConfig[] =
         { PRECHARGE_CONTROL,    GPIO_MODE_OUTPUT_PP },
         { BAT_CONTROL,          GPIO_MODE_OUTPUT_PP },
         { CHARGE_CONTROL,       GPIO_MODE_OUTPUT_PP },
+        { CHARGE_PRE_CONTROL,   GPIO_MODE_OUTPUT_PP },
 
         { RS485_RTC, GPIO_MODE_OUTPUT_PP },
 
@@ -230,7 +231,7 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {INVERT_RC, BAT_CONTROL, CHARGE_CONTROL, WDG};
+    char *TempReset[] = {INVERT_RC, PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);
@@ -273,6 +274,7 @@ void __init_data_center_info(void)
     ParaCRC = crc_cumulative_sum(&Temp, (uint16_t)((uint8_t *)&DataCenter.DeviceParameter.ParameterCRC - (uint8_t *)&DataCenter.DeviceParameter.DeviceNumber));
     LOG_D("Calculate CRC: 0x%04X, save CRC: 0x%04X", ParaCRC, Temp.ParameterCRC);
 
+
     if(Temp.DeviceNumber == 0xFFFFFFFF || (ParaCRC != Temp.ParameterCRC))
     {
         DataCenter.DeviceParameter = DEFAULT_PARAMETER_SETTING;
@@ -306,7 +308,7 @@ void save_device_parameter(void)
  */
 rt_err_t set_alarm_state(Power_Board_Alarm_t Alarm)
 {
-    if(Alarm->AlarmFlag == ALARM_SET_LOCK)
+    if(Alarm->AlarmFlag == ALARM_SET_LOCK || Alarm->AlarmFlag == ALARM_SET)
         return RT_EOK;
 
     // 报警次数+1
@@ -339,8 +341,8 @@ rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm)
     if(Alarm->AlarmFlag == ALARM_SET_LOCK)
         return RT_ERROR;
 
-    // 报警三秒内，不能消警
-    if(rt_tick_get() - Alarm->TriggerTimestamp < 3000)
+    // 报警10秒内，不能消警
+    if(rt_tick_get() - Alarm->TriggerTimestamp < 10000)
         return RT_ERROR;
 
     if(rt_tick_get() - Alarm->FirstTriggerTime > 20000)
