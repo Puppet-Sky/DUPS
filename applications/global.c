@@ -74,7 +74,7 @@ const struct GPIO_config GPIOConfig[] =
         { BAT_CONTROL,          GPIO_MODE_OUTPUT_PP },
         { CHARGE_CONTROL,       GPIO_MODE_OUTPUT_PP },
         { CHARGE_PRE_CONTROL,   GPIO_MODE_OUTPUT_PP },
-
+        { ACBOARD_24V_CONTROL,   GPIO_MODE_OUTPUT_PP },
         { RS485_RTC, GPIO_MODE_OUTPUT_PP },
 
         { WDG,      GPIO_MODE_OUTPUT_PP },
@@ -222,7 +222,7 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, PRECHARGE_CONTROL};
+    char *TempSet[] = {WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, PRECHARGE_CONTROL, ACBOARD_24V_CONTROL};
 
     for(int i = 0; i < sizeof(TempSet)/sizeof(TempSet[0]); i++)
     {
