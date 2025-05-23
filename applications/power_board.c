@@ -831,6 +831,57 @@ void __state_transform(void)
     }
 }
 
+/**
+ * 当应该执行充电时，没有充电电流超过10s钟则进入充电器故障状态，30s后自动退出
+ * @param State
+ */
+void power_board_charge_fault_detect(Power_Board_e State)
+{
+    static Power_Board_e LastState = POWER_BOARD_NORMAL;
+
+    if(State == POWER_BOARD_CHARGE || State == POWER_BOARD_LOW_POWER || State == POWER_BOARD_DISCHARGING_ALARM)
+    {
+        if(LastState != POWER_BOARD_CHARGER_ERROR && State != LastState)
+        {
+            PowerBaordInfo.DeviceStatus = State;
+            PowerBaordInfo.ChargerErrorTick = 0;
+        }
+
+        // 当上一次判断的状态不为充电故障时，检测充电电流
+        if(LastState != POWER_BOARD_CHARGER_ERROR)
+        {
+            /* 当处于充电状态时，但无检测到充电电流，开始计时，超过10s, 进入充电器孤战状态，尝试重启充电机*/
+            if(get_data_center_info()->BMSData.bat_charge_current < 500)
+            {
+                // 首次检测到时，进行记录
+                if(PowerBaordInfo.ChargerErrorTick == 0)
+                    PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+
+                // 满足计时，状态切换为充电器故障状态
+                if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
+                {
+                    PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+                    PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+                }
+            }
+        }
+
+        else if(LastState == POWER_BOARD_CHARGER_ERROR)
+        {
+            // 退回充电状态，打开充电机输入
+            if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) ||
+                get_data_center_info()->BMSData.bat_charge_current > 500)
+            {
+                PowerBaordInfo.DeviceStatus = State;
+                PowerBaordInfo.ChargerErrorTick = 0;
+            }
+        }
+    }
+
+    // 记录上一次的状态
+    LastState = PowerBaordInfo.DeviceStatus;
+}
+
 void power_baord_state_normal_transform(void)
 {
     Power_Board_e OldStatus = PowerBaordInfo.DeviceStatus;
@@ -883,41 +934,7 @@ void power_baord_state_normal_transform(void)
         }
         else if(IS_AC_INPUT_ENABLE())
         {
-            // 当从其他状态切换到充电状态时，直接为充电状态, 充电故障计时设为0
-            if(PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGER_ERROR && PowerBaordInfo.DeviceStatus != POWER_BOARD_CHARGE)
-            {
-                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
-                PowerBaordInfo.ChargerErrorTick = 0;
-            }
-            
-            if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGE)
-            {
-                /* 当处于充电状态时，但无检测到充电电流，开始计时，超过10s, 进入充电器孤战状态，尝试重启充电机*/
-                if(get_data_center_info()->BMSData.bat_charge_current < 500)
-                {
-                    // 首次检测到时，进行记录
-                    if(PowerBaordInfo.ChargerErrorTick == 0)
-                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
-
-                    // 满足计时，状态切换为充电器故障状态
-                    if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
-                    {
-                        PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
-                        PowerBaordInfo.ChargerErrorTick = rt_tick_get();
-                    }
-                }
-            }
-
-            else if(PowerBaordInfo.DeviceStatus == POWER_BOARD_CHARGER_ERROR)
-            {
-                // 退回充电状态，打开充电机输入
-                if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) || 
-                    get_data_center_info()->BMSData.bat_charge_current > 500)
-                {
-                    PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
-                    PowerBaordInfo.ChargerErrorTick = 0;
-                }
-            }
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
         }
         else
         {
@@ -942,6 +959,8 @@ void power_baord_state_normal_transform(void)
             PowerBaordInfo.DeviceStatus = POWER_BAORD_CONTROLED_CHARGE;
         }
     }
+
+    power_board_charge_fault_detect(PowerBaordInfo.DeviceStatus);
 
 // 当处于充电器故障时需要进行控制更新
  UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
