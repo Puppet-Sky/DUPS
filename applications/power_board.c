@@ -839,7 +839,9 @@ void power_board_charge_fault_detect(Power_Board_e State)
 {
     static Power_Board_e LastState = POWER_BOARD_NORMAL;
 
-    if(State == POWER_BOARD_CHARGE || State == POWER_BOARD_LOW_POWER || State == POWER_BOARD_DISCHARGING_ALARM)
+    // 当该进行充电的时候检测是否充电有电流
+    if((State == POWER_BOARD_CHARGE || State == POWER_BOARD_LOW_POWER || State == POWER_BOARD_DISCHARGING_ALARM) &&
+            IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeControlFlag == 0)
     {
         if(LastState != POWER_BOARD_CHARGER_ERROR && State != LastState)
         {
@@ -868,6 +870,8 @@ void power_board_charge_fault_detect(Power_Board_e State)
 
         else if(LastState == POWER_BOARD_CHARGER_ERROR)
         {
+            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+
             // 退回充电状态，打开充电机输入
             if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) ||
                 get_data_center_info()->BMSData.bat_charge_current > 500)
@@ -875,6 +879,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
                 PowerBaordInfo.DeviceStatus = State;
                 PowerBaordInfo.ChargerErrorTick = 0;
             }
+
         }
     }
 
