@@ -291,7 +291,7 @@ void upper_analyse(void *data)
             // 如果交流输入关闭，则关闭设备（自杀）
             uint8_t ACState = get_data_center_info()->ACData.ACState;
             if(ACState == RESET)
-                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+                power_off();
         }
     }
 
@@ -651,7 +651,8 @@ void bms_thread_entry(void *parameter)
 
                 LOG_E("BMS communication timeout, system shutdown!");
                 // 执行关机
-                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+
+                power_off();
             }
         }
 
