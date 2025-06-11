@@ -214,12 +214,12 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
 
         // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-        if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+        if(Pack->Data.bat_capiaity < 1)
         {
             // 如果交流输入关闭，则关闭设备（自杀）
             uint8_t ACState = get_data_center_info()->ACData.ACState;
             if(ACState == RESET)
-                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+                power_off();
         }
     }
 
@@ -230,13 +230,18 @@ void upper_analyse(void *data)
     }
 
     // 判定充满状态
+    uint8_t ACState = get_data_center_info()->ACData.ACState;
+    Power_Board_e State = get_data_center_info()->PowerBoardData.DeviceStatus;
     if((Pack->Data.bat_capiaity == 100 && Pack->Data.bat_discharge_current == 0) ||
             (RunningData->FullCapFlag == SET && Pack->Data.bat_capiaity >= 90))
     {
         RunningData->FullCapFlag = SET;
+
+        if(ACState != SET || State == POWER_BOARD_MAINTAIN_DISCHARGE)
+            RunningData->FullCapFlag = RESET;
     }
     // 当电池充满后，等到电池电量自然衰减到90时再开启充电,
-    else if(Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET)
+    else if((Pack->Data.bat_capiaity < 90 && RunningData->FullCapFlag == SET))
     {
         RunningData->FullCapFlag = RESET;
     }
@@ -564,6 +569,7 @@ void bms_thread_entry(void *parameter)
 
             BMSTick = rt_tick_get();
         }
+        
 
         // 检查是否需要关机
         if(bms.shutdown_flag)
@@ -579,7 +585,8 @@ void bms_thread_entry(void *parameter)
 
                 LOG_E("BMS communication timeout, system shutdown!");
                 // 执行关机
-                gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+
+                power_off();
             }
         }
 

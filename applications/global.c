@@ -21,6 +21,7 @@
 
 /* --------------------数据中心----------------------- */
 Data_Center_t DataCenter;
+struct rt_timer power_off_timer;
 
 rt_event_t get_interrupt_event(void){return &DataCenter.DeviceEvent.InterruptEvent;}
 rt_event_t get_interrupt_anti_shake_event(void){return &DataCenter.DeviceEvent.InterruptEventAntiShake;}
@@ -92,6 +93,11 @@ void __init_control_board_gpio(void);
 int __init_event_paramter(void);
 void __init_data_center_info(void);
 
+void power_off_timeout(void *parameter)
+{
+    gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+}
+
 
 int __data_center_init(void)
 {
@@ -100,8 +106,22 @@ int __data_center_init(void)
     __init_control_board_gpio();
     __init_event_paramter();
 
+    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
+
     return 0;
 }INIT_BOARD_EXPORT(__data_center_init);
+
+void power_off(void)
+{
+    get_data_center_info()->OutputSlotData.OutputControlFlag = 0;
+    rt_event_send(get_modbus_control_event(), MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+
+    rt_tick_t State;
+    rt_timer_control(&power_off_timer, RT_TIMER_CTRL_GET_STATE, &State);
+
+    if(State != RT_TIMER_FLAG_ACTIVATED)
+        rt_timer_start(&power_off_timer);
+}
 
 /**
  * @brief 初始化事件变量

@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    306
+#define     POWER_BOARD_SOFTWARE_VERSION    307
 #define     HARDWARE_VERSION                120
 
 // 启用bootloader
@@ -535,6 +535,7 @@ rt_err_t reset_alarm_state(Power_Board_Alarm_t Alarm);
 rt_err_t manaul_reset_alarm_state(Power_Board_Alarm_t Alarm);
 
 void save_device_parameter(void);
+void power_off(void);
 
 /************************************数据处理算法调用***************************************************/
 void gaussian_filter(uint16_t  *data, uint16_t data_len);
