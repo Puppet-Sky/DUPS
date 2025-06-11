@@ -115,6 +115,7 @@ void power_off(void)
 {
     get_data_center_info()->OutputSlotData.OutputControlFlag = 0;
     rt_event_send(get_modbus_control_event(), MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+    gpio_write_output(ACBOARD_24V_CONTROL, GPIO_PIN_RESET);
 
     rt_tick_t State;
     rt_timer_control(&power_off_timer, RT_TIMER_CTRL_GET_STATE, &State);
