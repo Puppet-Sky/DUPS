@@ -243,7 +243,7 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, PRECHARGE_CONTROL, ACBOARD_24V_CONTROL};
+    char *TempSet[] = {WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, PRECHARGE_CONTROL};
 
     for(int i = 0; i < sizeof(TempSet)/sizeof(TempSet[0]); i++)
     {
@@ -252,7 +252,7 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {INVERT_RC, PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL};
+    char *TempReset[] = {INVERT_RC, PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL, ACBOARD_24V_CONTROL};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);

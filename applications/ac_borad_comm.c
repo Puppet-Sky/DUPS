@@ -8,6 +8,7 @@
  * 2024-05-23     18197       the first version
  */
 #include "global.h"
+#include "board.h"
 #include "communication.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
@@ -486,7 +487,10 @@ void ac_thread_entery(void *parameter)
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
 
+
     // 等待交流板启动完成
+    rt_thread_delay(1000);
+    gpio_write_output(ACBOARD_24V_CONTROL, GPIO_PIN_SET);
     rt_thread_delay(1000);
 
     ac_board_init();
