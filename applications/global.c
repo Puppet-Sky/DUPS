@@ -107,7 +107,7 @@ int __data_center_init(void)
     __init_control_board_gpio();
     __init_event_paramter();
 
-    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
+    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 20000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
 
     return 0;
 }INIT_BOARD_EXPORT(__data_center_init);
@@ -211,6 +211,14 @@ void __init_control_board_gpio(void)
     __HAL_RCC_PWR_CLK_ENABLE();
     __HAL_AFIO_REMAP_SWJ_NOJTAG();
 
+    // 初始化对应输出引脚状态
+    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4, CTRL1, CTRL2, CTRL3, CTRL4};
+
+    for(int i = 0; i < sizeof(TempSetIIC)/sizeof(TempSetIIC[0]); i++)
+    {
+        gpio_write_output(TempSetIIC[i], GPIO_PIN_SET);
+    }
+
     for (int i = 0; i < ItemNum; i++)
     {
         switch (GPIOConfig[i].Mode)
@@ -233,14 +241,6 @@ void __init_control_board_gpio(void)
                 gpio_init_af_in(GPIOConfig[i].Name);
                 break;
         }
-    }
-
-    // 初始化对应输出引脚状态
-    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4};
-
-    for(int i = 0; i < sizeof(TempSetIIC)/sizeof(TempSetIIC[0]); i++)
-    {
-        gpio_write_output(TempSetIIC[i], GPIO_PIN_SET);
     }
 
 

@@ -206,6 +206,7 @@ void upper_analyse(void *data)
     BMSRecievePack_t *Pack = (BMSRecievePack_t *)data;
     Device_Saving_Parameter_t DeviceData = get_data_center_info()->DeviceParameter;
     Device_Running_Parameter_t *RunningData = &get_data_center_info()->RunningParameter;
+    static int zero_count = 0;
 
     // 向data center 更新数据
     update_data_center_from_bms(&Pack->Data);
@@ -286,12 +287,14 @@ void upper_analyse(void *data)
         power_board_alarm_state_update(ALARM_LOW_CAPCITY, ALARM_SET);
 
         // 在放电状态，电池电量低于 1 的时候需要进入休眠状态
-        if(IS_BAT_OVERDISCHARGE_ALARM_SET(Pack->Data.abnormal_alarm) && Pack->Data.bat_capiaity < 1)
+        if(Pack->Data.bat_capiaity < 1)
         {
             // 如果交流输入关闭，则关闭设备（自杀）
             uint8_t ACState = get_data_center_info()->ACData.ACState;
-            if(ACState == RESET)
+            if(ACState == RESET && zero_count++ > 5)
                 power_off();
+            else
+                zero_count = 0;
         }
     }
 
