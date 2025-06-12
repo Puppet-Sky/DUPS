@@ -47,6 +47,7 @@ typedef struct Power_Baord_Info
 
     unsigned int TempUpdateFlag :1;              // 温度更新标志
     unsigned int DeviceStatusFlag :1;               // 设备状态更新标志
+    unsigned int PoweronDelayFlag : 1;              // 设备上电延时初始化标志
 
     Power_Board_e DeviceStatus;             // 设备状态
     int BMSStatus;                          // BMS状态
@@ -337,12 +338,13 @@ void __init_power_board(void)
     PowerBaordInfo.HisDischargEnable = DISABLE;
     PowerBaordInfo.ModbusChargeControl = ENABLE;
     PowerBaordInfo.ModbusDischargeControl = ENABLE;
+    PowerBaordInfo.PoweronDelayFlag = RESET;
     PowerBaordInfo.ChargeControlFlag = 0;
     PowerBaordInfo.DischargeControlFlag = 0;            // 将控制标志位置位后，执行对应的引脚控制
     PowerBaordInfo.FloatChargeTick = rt_tick_get();
     PowerBaordInfo.ChargerErrorTick = 0;
     // 初始化本安输出槽
-    slot_init();
+//    slot_init();
 
     rt_memset(PowerBaordInfo.AlarmStatus, 0, sizeof(PowerBaordInfo.AlarmStatus));
 
@@ -1139,7 +1141,14 @@ void _update_task(void)
 void _slot_task(void)
 {
     static rt_tick_t PBUpdateTick = 0;     // 记录设备信息更新时间戳
-    if (rt_tick_get() - PBUpdateTick > 1000)
+
+    if(rt_tick_get() - PBUpdateTick > 2000)
+    {
+        slot_init();
+        PowerBaordInfo.PoweronDelayFlag = SET;
+    }
+
+    if (rt_tick_get() - PBUpdateTick > 1000 && PowerBaordInfo.PoweronDelayFlag == SET)
     {
         // 1000 ms 读取一次输出槽信息
         slot_read();
