@@ -106,7 +106,7 @@ int __data_center_init(void)
     __init_control_board_gpio();
     __init_event_paramter();
 
-    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 5000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
+    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 20000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
 
     return 0;
 }INIT_BOARD_EXPORT(__data_center_init);
@@ -234,7 +234,7 @@ void __init_control_board_gpio(void)
     }
 
     // 初始化对应输出引脚状态
-    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4};
+    char *TempSetIIC[] = {SCL1, SDA1, SCL2, SDA2, SCL3, SDA3, SCL4, SDA4, CTRL1, CTRL2, CTRL3, CTRL4};
 
     for(int i = 0; i < sizeof(TempSetIIC)/sizeof(TempSetIIC[0]); i++)
     {
