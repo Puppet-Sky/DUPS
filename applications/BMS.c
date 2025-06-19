@@ -293,7 +293,7 @@ void upper_analyse(void *data)
             uint8_t ACState = get_data_center_info()->ACData.ACState;
             if(ACState == RESET && zero_count++ > 5)
                 power_off();
-            else
+            else if(ACState == SET)
                 zero_count = 0;
         }
     }
