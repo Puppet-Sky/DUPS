@@ -29,6 +29,7 @@ GPATH
 GRTAGS
 GTAGS
 .vscode
+.cache
 JLinkLog.txt
 JLinkSettings.ini
 DebugConfig/

@@ -1,0 +1,7 @@
+[
+  {
+    "directory": "g:\\XJProject\\UPS_MultipleChannel\\DC_Board",
+    "command": "arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -ffunction-sections -fdata-sections -Wall -DSTM32F103xE -DSOC_FAMILY_STM32 -DSOC_SERIES_STM32F1 -DUSE_HAL_DRIVER -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\drivers\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\libraries\\CMSIS\\Device\\ST\\STM32F1xx\\Include\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\libraries\\CMSIS\\Include\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\libraries\\CMSIS\\RTOS\\Template\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\libraries\\STM32F1xx_HAL_Driver\\Inc\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\libraries\\STM32F1xx_HAL_Driver\\Inc\\Legacy\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\applications\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\rt-thread\\components\\finsh\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\rt-thread\\include\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\rt-thread\\libcpu\\arm\\common\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\rt-thread\\libcpu\\arm\\cortex-m3\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\drivers\\config\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\\package\\include\" -I\"g:\\XJProject\\UPS_MultipleChannel\\DC_Board\" -c -o ${file}.o ${file}",
+    "file": "${file}"
+  }
+]
