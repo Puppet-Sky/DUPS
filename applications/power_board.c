@@ -159,7 +159,7 @@ void battery_timeout_func(void *parameter)
     {
     
         DISABLE_PRECHARGE_CONTROL();
-        DISABLE_INVERTER_OUTPUT();
+        DISABLE_BATTERY_OUTPUT();
     }
 
 }
