@@ -142,9 +142,10 @@ extern "C"
 #define CHARGE_CONTROL      "PC9"
 
 // Port D
-#define RS485_RTC       "PD12"   // MODBUS控制信号
-#define ACControl           "PD14"  // 24V控制
-#define CHARGE_PRE_CONTROL  "PD15"  // 充电预充开关
+#define RS485_RTC               "PD12"  // MODBUS控制信号
+#define BOARD_24V_CONTROL       "PD13"  // 直流板24V总控制
+#define ACBOARD_24VCONTROL      "PD14"  // 交流板24V控制
+#define CHARGE_PRE_CONTROL      "PD15"  // 充电预充开关
 
 
 // Port E
