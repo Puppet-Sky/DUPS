@@ -16,6 +16,10 @@
 #include <board.h>
 #include <stm32f1xx.h>
 
+#ifdef RT_USING_DEVICE
+#include <rtdevice.h>
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -64,6 +64,7 @@ const struct GPIO_config GPIOConfig[] =
 
         { WK2124_RST,   GPIO_MODE_OUTPUT_PP },
         { WK2124_IRQ,   GPIO_MODE_IT_FALLING },
+        { POWER_OFF,    GPIO_MODE_OUTPUT_PP},
         { FLASH_CSS,    GPIO_MODE_OUTPUT_PP},
 
         { TEMP1, GPIO_MODE_ANALOG },
@@ -75,17 +76,17 @@ const struct GPIO_config GPIOConfig[] =
         { BAT_CONTROL,          GPIO_MODE_OUTPUT_PP },
         { CHARGE_CONTROL,       GPIO_MODE_OUTPUT_PP },
         { CHARGE_PRE_CONTROL,   GPIO_MODE_OUTPUT_PP },
-        { ACControl,   GPIO_MODE_OUTPUT_PP },
+        { ACBOARD_24VCONTROL,   GPIO_MODE_OUTPUT_PP },
 
+        { ALARM_SIGN_OUTPUT, GPIO_MODE_OUTPUT_PP },
         { RS485_RTC, GPIO_MODE_OUTPUT_PP },
+        { BOARD_24V_CONTROL, GPIO_MODE_OUTPUT_PP },
+        { ACBOARD_24VCONTROL, GPIO_MODE_OUTPUT_PP },
 
         { WDG,      GPIO_MODE_OUTPUT_PP },
         { HOLD_ON,  GPIO_MODE_OUTPUT_PP},
-        { IR_K1, GPIO_MODE_IT_RISING },
-        { IR_K2, GPIO_MODE_IT_RISING },
-        { IR_K3, GPIO_MODE_IT_RISING },
-        { IR_K4, GPIO_MODE_IT_RISING },
-        { IR_K5, GPIO_MODE_IT_RISING },
+        { BAORD_5V_CONTROL,  GPIO_MODE_OUTPUT_PP},
+
 };
 
 
@@ -107,17 +108,27 @@ int __data_center_init(void)
     __init_control_board_gpio();
     __init_event_paramter();
 
-    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 20000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
+    rt_timer_init(&power_off_timer, "powerT", power_off_timeout, RT_NULL, 10000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
 
     return 0;
 }INIT_BOARD_EXPORT(__data_center_init);
 
 void power_off(void)
 {
+    DISABLE_INVERTER_OUTPUT();
+    DISABLE_BATTERY_OUTPUT();
+    DISABLE_PRECHARGE_CONTROL();
+
+    DISABLE_BATTERY_CHARGING();
+
+    rt_thread_delay(100);
     get_data_center_info()->OutputSlotData.OutputControlFlag = 0;
     rt_event_send(get_modbus_control_event(), MODBUS_CONTROL_SLOT_CONTROL_EVENT);
+    DISABLE_ACB_24();
+    DISABLE_SYSTEM_24();
+    DISABLE_SYSTEM_5V();
 
-    gpio_write_output(ACControl, GPIO_PIN_RESET);
+    rt_thread_delay(100);
 
     rt_tick_t State;
     rt_timer_control(&power_off_timer, RT_TIMER_CTRL_GET_STATE, &State);
@@ -245,7 +256,9 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON};
+    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON,
+                       ACBOARD_24VCONTROL, BOARD_24V_CONTROL, BAORD_5V_CONTROL,
+                       CTRL1, CTRL2, CTRL3, CTRL4};
 
     for(int i = 0; i < sizeof(TempSet)/sizeof(TempSet[0]); i++)
     {
@@ -254,7 +267,8 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL};
+    char *TempReset[] = {PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL, ALARM_SIGN_OUTPUT
+                         POWER_OFF};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);
@@ -551,10 +565,10 @@ void mem_printfx(const char* p_title, uint8_t* p_mem, unsigned int size)
 }
 
 // 每个中断事件对应的引脚
-char *InterruptMap[] = {IR_K1, IR_K2, IR_K3, IR_K4, IR_K5, AC_SW_IN, AC_SW_IN, WK2124_IRQ};
-GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_SET, GPIO_PIN_RESET, GPIO_PIN_SET };
+char *InterruptMap[] = {AC_SW_IN, AC_SW_IN, WK2124_IRQ};
+GPIO_PinState InterruptState[] = {GPIO_PIN_SET, GPIO_PIN_RESET, GPIO_PIN_SET };
 rt_tick_t TriggerTimestamp[32] = {0};
-rt_tick_t TriggerTimeout[32] = {100, 100, 100, 100, 100, 10, 10, 10};
+rt_tick_t TriggerTimeout[32] = { 10, 10, 10};
 #define INTERVAL_TRIGGER_TIME       200
 void interrupt_anti_shake(void)
 {

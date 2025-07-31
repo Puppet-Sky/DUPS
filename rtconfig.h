@@ -18,7 +18,8 @@
 
 #define RT_USING_SEMAPHORE
 #define RT_USING_MUTEX
-#define RT_USING_MAILBOX
+//#define RT_USING_MAILBOX
+#define RT_USING_MESSAGEQUEUE
 #define RT_USING_EVENT
 /* end of Inter-Thread communication */
 
@@ -37,6 +38,7 @@
 #define ARCH_ARM_CORTEX_M3
 
 /* RT-Thread Components */
+#define RT_USING_HWTIMER
 
 #define RT_USING_COMPONENTS_INIT
 #define RT_USING_USER_MAIN
@@ -50,5 +52,23 @@
 #define RT_STUDIO_BUILT_IN
 
 #define RT_USING_SERIAL
+
+/* Device Drivers */
+#define RT_USING_SERIAL
+//#define RT_SERIAL_RB_BUFSZ 64
+
+#define PKG_USING_INFRARED
+
+/* Select infrared decoder */
+
+#define INFRARED_NEC_DECODER
+#define NEC_DEVIATION 100
+
+#define INFRARED_KRS_DECODER
+/* end of Select infrared decoder */
+#define PKG_USING_DRV_INFRARED
+#define INFRARED_RECEIVE  
+#define INFRARED_RECEIVE_HWTIMER "timer3"
+#define PKG_USING_INFRARED_LATEST_VERSION
 
 #endif

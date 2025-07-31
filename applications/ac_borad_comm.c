@@ -11,6 +11,7 @@
 #include "communication.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
+#include "board.h"
 #define DBG_TAG "ACB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -470,6 +471,9 @@ void ac_thread_entery(void *parameter)
     LOG_D("AC board thread running");
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
+
+    rt_thread_delay(2000);
+    ENABLE_ACB_24V();
 
     // 等待交流板启动完成
     rt_thread_delay(1000);

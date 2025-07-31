@@ -89,35 +89,15 @@ void EXTI15_10_IRQHandler(void)
     rt_event_t ReEvent = get_interrupt_event();
     rt_interrupt_enter();
 
-    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(IR_K1)->pin) != 0x00u)
+    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(X_IN)->pin) != 0x00u)
     {
-        rt_event_send(ReEvent, INTERRUPT_IR_K1_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K1)->pin);
-    }
+        extern void receive_pin_callback(void* param);
+        receive_pin_callback(RT_NULL);
 
-    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(IR_K2)->pin) != 0x00u)
-    {
-        rt_event_send(ReEvent, INTERRUPT_IR_K2_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K2)->pin);
-    }
-
-    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(IR_K3)->pin) != 0x00u)
-    {
-        rt_event_send(ReEvent, INTERRUPT_IR_K3_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K3)->pin);
-    }
-
-    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(IR_K4)->pin) != 0x00u)
-    {
-        rt_event_send(ReEvent, INTERRUPT_IR_K4_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K4)->pin);
-    }
-
-    if(__HAL_GPIO_EXTI_GET_IT(get_pin_from_name(IR_K5)->pin) != 0x00u)
-    {
-        rt_event_send(ReEvent, INTERRUPT_IR_K5_EVENT);
-        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(IR_K5)->pin);
+        __HAL_GPIO_EXTI_CLEAR_IT(get_pin_from_name(X_IN)->pin);
     }
 
     rt_interrupt_leave();
+
+    UNUSED(ReEvent);
 }

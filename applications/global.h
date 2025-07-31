@@ -366,18 +366,12 @@ typedef struct Device_Saving_Parameter
 #define WATCHDOG_ALL_EVENTS                 (WATCHDOG_MAIN_CONTROL_EVENT | WATCHDOG_BMS_EVENT | WATCHDOG_SCREEN_EVENT | WATCHDOG_INTERPRETE_EVENT)
 
 /* 中断事件 */
-#define INTERRUPT_IR_K1_EVENT                (0x0001 << 0)               // 红外遥控输入线检测       DEL
-#define INTERRUPT_IR_K2_EVENT                (0x0001 << 1)               // ADD
-#define INTERRUPT_IR_K3_EVENT                (0x0001 << 2)               // FUN
-#define INTERRUPT_IR_K4_EVENT                (0x0001 << 3)               // S1
-#define INTERRUPT_IR_K5_EVENT                (0x0001 << 4)               // S2
-#define INTERRUPT_MC_ENABLE_EVENT            (0x0001 << 5)               // 开启维护放电
-#define INTERRUPT_MC_DISABLE_EVENT           (0x0001 << 6)               // 关闭维护放电
-#define INTERRUPT_WK2124_RECV_EVENT          (0x0001 << 7)               // WK2124收到数据
+#define INTERRUPT_MC_ENABLE_EVENT            (0x0001 << 0)               // 开启维护放电
+#define INTERRUPT_MC_DISABLE_EVENT           (0x0001 << 1)               // 关闭维护放电
+#define INTERRUPT_WK2124_RECV_EVENT          (0x0001 << 2)               // WK2124收到数据
 
 
-#define INTERRUPT_ALL_EVENT                  (INTERRUPT_IR_K1_EVENT | INTERRUPT_IR_K2_EVENT | INTERRUPT_IR_K3_EVENT | INTERRUPT_IR_K4_EVENT | INTERRUPT_IR_K5_EVENT |\
-                                              INTERRUPT_MC_ENABLE_EVENT | INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_WK2124_RECV_EVENT)
+#define INTERRUPT_ALL_EVENT                  (INTERRUPT_MC_ENABLE_EVENT | INTERRUPT_MC_DISABLE_EVENT | INTERRUPT_WK2124_RECV_EVENT)
 
 /* 按键中断重映射 */
 #define REMOTE_KEY_DEL_EVENT                    (0x0001 << 0)

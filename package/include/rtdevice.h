@@ -141,6 +141,7 @@ void rt_completion_done(struct rt_completion *completion);
 void rt_ringbuffer_init(struct rt_ringbuffer *rb,
                         rt_uint8_t           *pool,
                         rt_int16_t            size);
+void rt_ringbuffer_reset(struct rt_ringbuffer *rb);
 rt_size_t rt_ringbuffer_put(struct rt_ringbuffer *rb,
                             const rt_uint8_t     *ptr,
                             rt_uint16_t           length);
@@ -213,6 +214,10 @@ void rt_data_queue_reset(struct rt_data_queue *queue);
 #ifdef RT_USING_SERIAL
 #include "drivers/drv_serial.h"
 #endif /* RT_USING_SERIAL */
+
+#ifdef RT_USING_HWTIMER
+#include "hwtimer.h"
+#endif /* RT_USING_HWTIMER */
 
 #ifdef RT_USING_I2C
 #include "drivers/i2c.h"

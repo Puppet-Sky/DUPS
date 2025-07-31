@@ -14,9 +14,10 @@
 
 #include "global.h"
 #include "board.h"
-#include "BMS.h"
 #include "output_slot.h"
 #include "power_board.h"
+#include "infrared.h"
+#include "remote_key_define.h"
 
 #define LCD_PAGE_UPDATE_TICK_INTERVAL       1000
 
@@ -199,7 +200,7 @@ void _battery_info_page_func_key(void *parameter)
 
 void _battery_info_page_s1_key(void *paramter)
 {
-    ;
+    power_off();
 }
 
 
@@ -1670,48 +1671,47 @@ void __update_handle(void)
 //处理按键事件
 void __key_event_handle(void)
 {
-    rt_event_t ReEvent = get_interrupt_anti_shake_event();
-    rt_uint32_t ReceiveEvent = 0;
+    rt_err_t result;
+    struct infrared_key key;
 
-    //通过按键对页面进行切换
-    if(rt_event_recv(ReEvent, REMOTE_KEY_ALL_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR,
-            RT_WAITING_NO, &ReceiveEvent) == RT_EOK)
+    if((result = infrared_get_key(&key, RT_WAITING_NO)) == RT_EOK)
     {
         LCDDevice.TimeoutTick = rt_tick_get();
 
-        if(ReceiveEvent & REMOTE_KEY_FUNC_EVENT)
+        if(key.key == KEY5_FUN_KEY || key.key == KEY20_POWER_KEY)
         {
             LOG_D("FUNC KEY Pressed\n.");
             if(LCDDevice.function_key != RT_NULL)
-                LCDDevice.function_key(&LCDDevice);
+                LCDDevice.function_key(&key);
         }
 
-        if(ReceiveEvent & REMOTE_KEY_ADD_EVENT)
+        if(key.key == KEY5_UP_KEY || key.key == KEY20_UP_KEY)
         {
             LOG_D("ADD KEY Pressed\n.");
             if(LCDDevice.add_key != RT_NULL)
-                LCDDevice.add_key(&LCDDevice);
+                LCDDevice.add_key(&key);
         }
 
-        if(ReceiveEvent & REMOTE_KEY_DEL_EVENT)
-        {
+        
+        if(key.key == KEY5_DOWN_KEY || key.key == KEY20_DOWN_KEY)
+        {   
             LOG_D("DEL KEY Pressed\n.");
             if(LCDDevice.del_key != RT_NULL)
-                LCDDevice.del_key(&LCDDevice);
+                LCDDevice.del_key(&key);
         }
 
-        if(ReceiveEvent & REMOTE_KEY_S1_EVENT)
+        if(key.key == KEY5_S1_KEY || key.key == KEY20_CONFIRM_KEY)
         {
             LOG_D("S1 KEY Pressed\n.");
             if(LCDDevice.s1_key != RT_NULL)
-                LCDDevice.s1_key(&LCDDevice);
+                LCDDevice.s1_key(&key);
         }
 
-        if(ReceiveEvent & REMOTE_KEY_S2_EVENT)
+        if(key.key == KEY5_S2_KEY || key.key == KEY20_ESC_KEY)
         {
             LOG_D("S2 KEY Pressed\n.");
             if(LCDDevice.s2_key != RT_NULL)
-                LCDDevice.s2_key(&LCDDevice);
+                LCDDevice.s2_key(&key);
         }
     }
 }
