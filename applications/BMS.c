@@ -617,7 +617,7 @@ void bms_thread_entry(void *parameter)
     bms.rx_ind = RT_FALSE;
     TimeoutTick = rt_tick_get();
     
-       bms.shutdown_flag = RT_FALSE;
+    bms.shutdown_flag = RT_FALSE;
 
     while (1)
     {

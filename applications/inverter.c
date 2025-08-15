@@ -48,7 +48,7 @@ rt_err_t analyse_inverter_pack(void *PackBuff, uint16_t PackSize, InverterData_t
         return RT_ERROR;
 
     InverterPack_t *Pack = (InverterPack_t *)PackBuff;
-    uint8_t CalcCRC;
+    uint8_t CalcCRC = 0;
 
     // 计算CRC
     for(int i = 0; i < (sizeof(InverterPack_t) - 1); i++)
