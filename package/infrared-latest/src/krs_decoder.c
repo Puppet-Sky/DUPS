@@ -99,7 +99,7 @@ static rt_err_t krs_decoder_decode(rt_size_t size)
                 decoder_read_data(&read_raw_data[i]);
                 if (read_raw_data[i].level == IDLE_SIGNAL)
                 {
-                    if ((read_raw_data[i].us > (1200 - NEC_DEVIATION)) && (read_raw_data[i].us < (1300 + NEC_DEVIATION)))
+                    if ((read_raw_data[i].us > (1150 - NEC_DEVIATION)) && (read_raw_data[i].us < (1350 + NEC_DEVIATION)))
                     {
                         command <<= 1;
                         command |= 1;
@@ -110,7 +110,7 @@ static rt_err_t krs_decoder_decode(rt_size_t size)
                         command <<= 1;
                         command |= 0;
                     }
-                    if ((read_raw_data[i].us > (35000 - NEC_DEVIATION)) && (read_raw_data[i].us < (36000 + NEC_DEVIATION)))
+                    if ((read_raw_data[i].us > (34000 - NEC_DEVIATION)) && (read_raw_data[i].us < (36000 + NEC_DEVIATION)))
                     {
                         command = 0;
                     }
