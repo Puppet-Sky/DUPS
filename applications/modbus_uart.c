@@ -185,7 +185,26 @@ void _update_register_from_bms(void)
    ModBusData.BatteryCapacity = Temp->bat_capiaity;
    ModBusData.BatteryChargeCurrent = Temp->bat_charge_current;
    ModBusData.EstimatedChargeTime = Temp->charge_time;
-   ModBusData.EstimatedDischargeTime = Temp->discharge_time;
+//   ModBusData.EstimatedDischargeTime = Temp->discharge_time;
+   /*
+    *   6000*60*0.8：电池电量3KWH，预留了20%电量
+    *   +25： 设备静态功耗
+    */
+   uint32_t ACLoadPower = 0;
+   typedef struct {
+       m_uint16_t OutputChannelVoltage;
+       m_uint16_t OutputChannelCurrent;
+       m_uint16_t OutputChannelPower;
+       m_uint16_t OutputChannelFrequency;
+       m_uint16_t OutputChannelFactor;
+   } ACPower;
+
+   ACPower *ptr = (ACPower *)&ModBusData.OutputChannelVoltage1;
+   for(int i = 0; i < ModBusData.ACOutputChannelNums; i++)
+       ACLoadPower += ptr[i].OutputChannelPower;
+
+   ModBusData.EstimatedDischargeTime = (6000 * 60 * 0.8 * ModBusData.BatteryCapacity / 100) / (ACLoadPower + 100);
+
    ModBusData.BatteryHealth = Temp->bat_health;
    ModBusData.ChargeAlarm = IS_BAT_CHARGE_ALARM_SET(Temp->abnormal_alarm);
    ModBusData.OpenCircuitAlarm = IS_BAT_OPEN_CIRCUIT_ALARM_SET(Temp->abnormal_alarm);
@@ -196,6 +215,11 @@ void _update_register_from_bms(void)
    ModBusData.OverchargeProtectionFailure = IS_BAT_OVERCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.OverdischargeProtectionFailure = IS_BAT_OVERDISCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.BMSVersion = get_data_center_info()->RunningParameter.BMSSoftware;
+
+   if(get_data_center_info()->RunningParameter.BMSStatus == BMS_NORMAL)
+       CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
+   else
+       SET_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
 
    ModBusData.TempVoltage = Temp->bat_voltage_total;
    ModBusData.TempCHGCurrent = Temp->bat_charge_current;
@@ -240,6 +264,16 @@ void _update_register_from_PB(void)
     Power_Board_Data_t *Temp = &get_data_center_info()->PowerBoardData;
 
     ModBusData.MaintenanceDischarge = Temp->MaintainDischargeFlag;
+
+    if(Temp->ControlFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << AC_SHORT_CIRCRIUT_BIT));
+    else
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << AC_SHORT_CIRCRIUT_BIT));
+
+    if(Temp->DeviceStatus == POWER_BOARD_CHARGER_ERROR)
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
+    else
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
 
     UNUSED(Temp);
 }

@@ -608,7 +608,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-//    while(read_bms_version() != RT_EOK);
+    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);
@@ -641,23 +641,23 @@ void bms_thread_entry(void *parameter)
         }
 
         // 检查是否需要关机
-//        if(bms.shutdown_flag)
-//        {
-//            if(rt_tick_get() - bms.shutdown_tick >= BMS_SHUTDOWN_TIMEOUT)
-//            {
-//
-//                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == SET)
-//                {
-//                    bms.shutdown_flag = RESET;
-//                    return;
-//                }
-//
-//                LOG_E("BMS communication timeout, system shutdown!");
-//                // 执行关机
-//
-//                power_off();
-//            }
-//        }
+        if(bms.shutdown_flag)
+        {
+            if(rt_tick_get() - bms.shutdown_tick >= BMS_SHUTDOWN_TIMEOUT)
+            {
+
+                if(get_data_center_info()->ACData.BoardConnect == SET && get_data_center_info()->ACData.ACState == SET)
+                {
+                    bms.shutdown_flag = RESET;
+                    return;
+                }
+
+                LOG_E("BMS communication timeout, system shutdown!");
+                // 执行关机
+
+                power_off();
+            }
+        }
 
         rt_event_send(SendEvent, WATCHDOG_BMS_EVENT);
         rt_thread_delay(10);
