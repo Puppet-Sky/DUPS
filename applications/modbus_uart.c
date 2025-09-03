@@ -201,7 +201,7 @@ void _update_register_from_bms(void)
 
    ACPower *ptr = (ACPower *)&ModBusData.OutputChannelVoltage1;
    for(int i = 0; i < ModBusData.ACOutputChannelNums; i++)
-       ACLoadPower += ptr[i].OutputChannelPower;
+       ACLoadPower += (ptr[i].OutputChannelPower / 10);
 
    ModBusData.EstimatedDischargeTime = (6000 * 60 * 0.8 * ModBusData.BatteryCapacity / 100) / (ACLoadPower + 100);
 
@@ -215,11 +215,6 @@ void _update_register_from_bms(void)
    ModBusData.OverchargeProtectionFailure = IS_BAT_OVERCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.OverdischargeProtectionFailure = IS_BAT_OVERDISCHARGE_FAIL_SET(Temp->abnormal_alarm);
    ModBusData.BMSVersion = get_data_center_info()->RunningParameter.BMSSoftware;
-
-   if(get_data_center_info()->RunningParameter.BMSStatus == BMS_NORMAL)
-       CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
-   else
-       SET_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
 
    ModBusData.TempVoltage = Temp->bat_voltage_total;
    ModBusData.TempCHGCurrent = Temp->bat_charge_current;
@@ -274,6 +269,11 @@ void _update_register_from_PB(void)
         SET_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
     else
         CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
+
+    if(get_data_center_info()->RunningParameter.BMSStatus == BMS_NORMAL)
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
+    else
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
 
     UNUSED(Temp);
 }
