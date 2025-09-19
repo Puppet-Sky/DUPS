@@ -64,7 +64,7 @@ const struct GPIO_config GPIOConfig[] =
 
         { WK2124_RST,   GPIO_MODE_OUTPUT_PP },
         { WK2124_IRQ,   GPIO_MODE_IT_FALLING },
-        { POWER_OFF,    GPIO_MODE_OUTPUT_PP},
+        { HOLD_ON_BACKUP,    GPIO_MODE_OUTPUT_PP},
         { FLASH_CSS,    GPIO_MODE_OUTPUT_PP},
 
         { TEMP1, GPIO_MODE_ANALOG },
@@ -98,6 +98,7 @@ void __init_data_center_info(void);
 void power_off_timeout(void *parameter)
 {
     gpio_write_output(HOLD_ON, GPIO_PIN_RESET);
+    gpio_write_output(HOLD_ON_BACKUP, GPIO_PIN_RESET);
 }
 
 
@@ -256,7 +257,7 @@ void __init_control_board_gpio(void)
 
 
     // 初始化对应输出引脚状态
-    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON,
+    char *TempSet[] = {INVERT_RC, WK2124_SCS, WK2124_RST, FLASH_CSS, RS485_RTC, WDG, HOLD_ON, HOLD_ON_BACKUP,
                        ACBOARD_24VCONTROL, BOARD_24V_CONTROL, BAORD_5V_CONTROL,
                        CTRL1, CTRL2, CTRL3, CTRL4};
 
@@ -267,8 +268,7 @@ void __init_control_board_gpio(void)
 
     HAL_Delay(50);
 
-    char *TempReset[] = {PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL, ALARM_SIGN_OUTPUT
-                         POWER_OFF};
+    char *TempReset[] = {PRECHARGE_CONTROL, BAT_CONTROL, CHARGE_CONTROL, WDG, CHARGE_PRE_CONTROL, ALARM_SIGN_OUTPUT};
     for(int i = 0; i < sizeof(TempReset)/sizeof(TempReset[0]); i++)
     {
         gpio_write_output(TempReset[i], GPIO_PIN_RESET);

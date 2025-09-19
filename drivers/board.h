@@ -130,7 +130,7 @@ extern "C"
 #define WK2124_RST          "PB6"   // WK2124芯片复位引脚
 #define WK2124_IRQ          "PB7"   // WK2124芯片中断信号
 #define X_IN                "PB10"  // 红外检测引脚
-#define POWER_OFF           "PB11"  // 24V电源输入总控制
+#define HOLD_ON_BACKUP      "PB11"  // HOLD_ON 备份控制
 #define FLASH_CSS           "PB12"   // 外置FLASH 片选脚
 
 // Port C
