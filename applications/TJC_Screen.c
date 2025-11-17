@@ -200,7 +200,7 @@ void _battery_info_page_func_key(void *parameter)
 
 void _battery_info_page_s1_key(void *paramter)
 {
-//    power_off();
+    power_off();
 }
 
 
