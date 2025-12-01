@@ -98,11 +98,11 @@ void _recv_and_analyse_packet(rt_uint32_t RecvEvents)
             // 更新数据到数据中心
             Inverter_Data_t *InData = &get_data_center_info()->InverterData;
 
-            InData->BatteryVoltage = BSWAP_16(RecvData.BatteryVoltage);
-            InData->Frequency = RecvData.Frequency;
-            InData->OutputVoltage = RecvData.OutputVoltage;
-            InData->PerserveData = RecvData.PerserveData;
-            InData->Power = BSWAP_16(RecvData.Power);
+            // InData->BatteryVoltage = BSWAP_16(RecvData.BatteryVoltage);
+            // InData->Frequency = RecvData.Frequency;
+            // InData->OutputVoltage = RecvData.OutputVoltage;
+            // InData->PerserveData = RecvData.PerserveData;
+            // InData->Power = BSWAP_16(RecvData.Power);
             InData->Temperature = RecvData.Temperature;
 
 //            if(InData->PerserveData & (0x01 << 2))
@@ -138,11 +138,11 @@ void inverter_comm_timeout(void *parameter)
     rt_event_t SynchEvent = get_synch_data_event();
     Inverter_Data_t *InData = &get_data_center_info()->InverterData;
 
-    InData->BatteryVoltage = 0;
-    InData->Frequency = 0;
+    // InData->BatteryVoltage = 0;
+    // InData->Frequency = 0;
     InData->OutputVoltage = 0;
-    InData->PerserveData = 0;
-    InData->Power = 0;
+    // InData->PerserveData = 0;
+    // InData->Power = 0;
     InData->Temperature = 0;
 
     rt_event_send(SynchEvent, SYNCH_INVERTER_EVENT);

@@ -12,6 +12,7 @@
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
 #include "board.h"
+#include <stdint.h>
 #define DBG_TAG "ACB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -220,6 +221,7 @@ rt_err_t analyse_poll_data_pack(void)
     {
         PollData_t *Pack = (PollData_t *)COMM_comm_buff;
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+        uint32_t OutputVoltage = 0, OutputPower = 0, OutputFrequency = 50;
         rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->StatusFlag.ACSWStatus == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
@@ -240,11 +242,26 @@ rt_err_t analyse_poll_data_pack(void)
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
+
+            // 获取分路的最大值电压
+            if(Pack->ChannelData[i].ACVoltage > OutputVoltage)
+                OutputVoltage = Pack->ChannelData[i].ACVoltage;
+
+            OutputPower += Pack->ChannelData[i].ACPower;
         }
+
+        OutputVoltage /= 10;    // 单位 mV
+        OutputPower /= 10000;    // 单位 W
+
+        Inverter_Data_t *InData = &get_data_center_info()->InverterData;
+
+        InData->OutputVoltage = OutputVoltage;
+        InData->Frequency = OutputFrequency;
+        InData->Power = OutputPower;
 
         // 更新AC板数据
         SendEvent = get_synch_data_event();
-        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
+        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT | SYNCH_INVERTER_EVENT);
 
         return RT_EOK;
     }

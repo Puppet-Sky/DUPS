@@ -23,7 +23,7 @@
 #define     APPLICATION_ADDRESS         (0x8000000)
 
 #define     POWER_BOARD_SOFTWARE_VERSION    123
-#define     HARDWARE_VERSION                100
+#define     HARDWARE_VERSION                130
 
 // 启用bootloader
 #define     USING_IAP_BOOTLOADER
@@ -256,7 +256,7 @@ typedef struct Inverter_Data
     uint8_t     Frequency;
     uint8_t     Temperature;            // 温度
     uint16_t     Power;                  // 功率
-    uint8_t     OutputVoltage;          // 输出电压
+    uint32_t     OutputVoltage;          // 输出电压,单位mv
     uint8_t     PerserveData;           // 保护数据按位确定
 }Inverter_Data_t;
 

@@ -8,6 +8,7 @@
  * 2023-11-09     18197       the first version
  */
 #include <rtthread.h>
+#include <stdint.h>
 #include "modbus_module.h"
 #include "global.h"
 
