@@ -22,7 +22,7 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    122
+#define     POWER_BOARD_SOFTWARE_VERSION    123
 #define     HARDWARE_VERSION                100
 
 // 启用bootloader
@@ -110,7 +110,8 @@ typedef enum
     POWER_BOARD_DISCHARGING_ALARM,               // 设备放电异常
     POWER_BOARD_BATTERY_ERROR,                   // 设备电池故障， 充放电都不能进行
     POWER_BOARD_FLOAT_CHARGING,                  // 浮充状态
-    POWER_BOARD_CHARGER_ERROR,                   // 充电器故障
+    POWER_BOARD_CHARGER_ERROR,                   // 充电器故障重启, 40S后自动退出
+    POWER_BOARD_CHARGER_ERROR_FAULT,             // 充电器故障
 }Power_Board_e;
 
 typedef enum
@@ -160,6 +161,8 @@ typedef enum
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
     ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
     ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
+
+    ALARM_CHARGER_ERROR,                   // 充电器故障
 
     ALARM_ALL
 
@@ -256,7 +259,8 @@ typedef struct Inverter_Data
     uint8_t     Frequency;
     uint8_t     Temperature;            // 温度
     uint16_t     Power;                  // 功率
-    uint8_t     OutputVoltage;          // 输出电压
+    uint32_t     OutputVoltage;          // 输出电压,单位mv
+    uint32_t    OutputCurrent;          // 输出电流，mA
     uint8_t     PerserveData;           // 保护数据按位确定
 }Inverter_Data_t;
 
