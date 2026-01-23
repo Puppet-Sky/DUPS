@@ -636,6 +636,14 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
         }
     }
+    else if(AlarmID == ALARM_CHARGER_ERROR)
+    {
+        if(Flag == ALARM_SET)
+            PowerBaordInfo.ChargerErrorFlag = SET;
+        else
+            PowerBaordInfo.ChargerErrorFlag = RESET;
+    }
+
 
     return RT_EOK;
 }
@@ -790,7 +798,7 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_CHARGE_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.ChargerControl = DISABLE;
+//            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
@@ -798,7 +806,7 @@ void __state_transform(void)
             /* 交流继电器不控制关闭*/
             PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
+//            PowerBaordInfo.DischargEnable = ENABLE;
             PowerBaordInfo.ChargerControl = DISABLE;
             break;
 
@@ -807,7 +815,7 @@ void __state_transform(void)
         case POWER_BAORD_CONTROLED_CHARGE:
             PowerBaordInfo.ChargeEnable = DISABLE;
             PowerBaordInfo.ChargerControl = DISABLE;
-            PowerBaordInfo.ACInputEnable = ENABLE;
+//            PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
 
@@ -816,7 +824,7 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;
-            PowerBaordInfo.ChargerControl = ENABLE;
+//            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
@@ -824,14 +832,14 @@ void __state_transform(void)
         case POWER_BOARD_DISCHARG:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;   
-            PowerBaordInfo.ChargerControl = ENABLE;
+//            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
 
         case POWER_BOARD_CHARGER_ERROR:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;   
-            PowerBaordInfo.ChargerControl = DISABLE;
+//            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
         default:
             break;
@@ -915,7 +923,7 @@ void __charger_error_handle(void)
 {
     // 正常状态，且充电器故障标志为0，且没有维护放电，且有交流输入，且电池没有满电，且充电器故障标志为0，判断是否存在充电电流
     if(PowerBaordInfo.ChargeControlFlag == 0x00 && PowerBaordInfo.MaintainDischargeFlag == RESET && 
-       IS_AC_INPUT_ENABLE() && IS_BATTERY_FULL_SET() == RESET && PowerBaordInfo.ChargerErrorFlag == RESET)
+       IS_AC_INPUT_ENABLE() && IS_BATTERY_FULL_SET() == RESET && PowerBaordInfo.ChargerControl == ENABLE)
     {
         // 充电时无充电电流，开始计时
         if(get_data_center_info()->BMSData.bat_charge_current < 300)
