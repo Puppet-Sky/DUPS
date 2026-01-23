@@ -185,7 +185,26 @@ void _update_register_from_bms(void)
    ModBusData.BatteryCapacity = Temp->bat_capiaity;
    ModBusData.BatteryChargeCurrent = Temp->bat_charge_current;
    ModBusData.EstimatedChargeTime = Temp->charge_time;
-   ModBusData.EstimatedDischargeTime = Temp->discharge_time;
+//   ModBusData.EstimatedDischargeTime = Temp->discharge_time;
+   /*
+    *   6000*60*0.8：电池电量3KWH，预留了20%电量
+    *   +25： 设备静态功耗
+    */
+   uint32_t ACLoadPower = 0;
+   typedef struct {
+       m_uint16_t OutputChannelVoltage;
+       m_uint16_t OutputChannelCurrent;
+       m_uint16_t OutputChannelPower;
+       m_uint16_t OutputChannelFrequency;
+       m_uint16_t OutputChannelFactor;
+   } ACPower;
+
+   ACPower *ptr = (ACPower *)&ModBusData.OutputChannelVoltage1;
+   for(int i = 0; i < ModBusData.ACOutputChannelNums; i++)
+       ACLoadPower += (ptr[i].OutputChannelPower / 10);
+
+   ModBusData.EstimatedDischargeTime = (6000 * 60 * 0.8 * ModBusData.BatteryCapacity / 100) / (ACLoadPower + 100);
+
    ModBusData.BatteryHealth = Temp->bat_health;
    ModBusData.ChargeAlarm = IS_BAT_CHARGE_ALARM_SET(Temp->abnormal_alarm);
    ModBusData.OpenCircuitAlarm = IS_BAT_OPEN_CIRCUIT_ALARM_SET(Temp->abnormal_alarm);
@@ -240,6 +259,21 @@ void _update_register_from_PB(void)
     Power_Board_Data_t *Temp = &get_data_center_info()->PowerBoardData;
 
     ModBusData.MaintenanceDischarge = Temp->MaintainDischargeFlag;
+
+    if(Temp->ControlFlag & (0x0001 << ALARM_AC_SHORT_CIRCUIT))
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << AC_SHORT_CIRCRIUT_BIT));
+    else
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << AC_SHORT_CIRCRIUT_BIT));
+
+    if(Temp->DeviceStatus == POWER_BOARD_CHARGER_ERROR)
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
+    else
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << CHARGER_ERROR_BIT));
+
+    if(get_data_center_info()->RunningParameter.BMSStatus == BMS_NORMAL)
+        CLEAR_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
+    else
+        SET_BIT(ModBusData.AdditionAlarm, (0x0001 << BMS_COMM_ERROR_BIT));
 
     UNUSED(Temp);
 }
@@ -303,8 +337,8 @@ void _update_register_from_inverter(void)
     extern ModbusRegisterMapping ModBusData;
     Inverter_Data_t *Temp = &get_data_center_info()->InverterData;
 
-    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage*1000) >> 16);
-    ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage*1000));
+    ModBusData.InverterOutputVoltage[0] = (uint16_t)((Temp->OutputVoltage) >> 16);
+    ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage));
     ModBusData.InventerOutputFrequency = Temp->Frequency;
     ModBusData.TotalLoadPower = Temp->Power;
     ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);

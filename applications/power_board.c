@@ -7,6 +7,8 @@
  * Date           Author       Notes
  * 2023-11-20     18197       the first version
  */
+#include "stm32f1xx.h"
+#include <stdint.h>
 #define DBG_TAG "PowB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -27,6 +29,7 @@ typedef struct Power_Baord_Info
     unsigned int ACInputEnable :1;              // 交流输入控制状态
     unsigned int HisACInputEnbale :1;           // 历史交流输入控制状态
 
+    unsigned int ChargerErrorFlag :1;           // 充电器故障标志, 当充电器故障时，设置为1，当充电器故障解除时，设置为0
     unsigned int ChargerControl :1;             // 充电器控制状态
     unsigned int HisChargerControl :1;          // 历史充电器控制状态
 
@@ -54,6 +57,8 @@ typedef struct Power_Baord_Info
 
     rt_tick_t FloatChargeTick;              // 浮充状态计时器
     rt_tick_t ChargerErrorTick;             // 充电器故障计时器
+    uint16_t ChargerErrorCount;             // 充电器连续故障计数
+
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
@@ -618,7 +623,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
                 SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID)) :
                 CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
 
-    else
+    else if(AlarmID <= ALARM_BMS_COMMUNICATION)
     {
         if (Flag == ALARM_SET)
         {
@@ -843,7 +848,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
 
     // 当该进行充电的时候检测是否充电有电流
     if((State == POWER_BOARD_CHARGE || State == POWER_BOARD_LOW_POWER || State == POWER_BOARD_DISCHARGING_ALARM) &&
-            IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeControlFlag == 0)
+            IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeControlFlag == 0 && IS_BATTERY_FULL_SET() == RESET)
     {
         if(LastState != POWER_BOARD_CHARGER_ERROR && State != LastState)
         {
@@ -862,7 +867,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
                     PowerBaordInfo.ChargerErrorTick = rt_tick_get();
 
                 // 满足计时，状态切换为充电器故障状态
-                if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
+                if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000)
                 {
                     PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
                     PowerBaordInfo.ChargerErrorTick = rt_tick_get();
@@ -875,7 +880,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
 
             // 退回充电状态，打开充电机输入
-            if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) ||
+            if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 40000) ||
                 get_data_center_info()->BMSData.bat_charge_current > 500)
             {
                 PowerBaordInfo.DeviceStatus = State;
@@ -887,6 +892,69 @@ void power_board_charge_fault_detect(Power_Board_e State)
 
     // 记录上一次的状态
     LastState = PowerBaordInfo.DeviceStatus;
+}
+
+
+void __charger_control(FunctionalState State)
+{
+    rt_event_t SendEvent = get_synch_data_event();
+    if(State == ENABLE)
+    {
+        PowerBaordInfo.ChargerControl = ENABLE;
+        rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+    }
+    else
+    {
+        PowerBaordInfo.ChargerControl = DISABLE;
+        rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+    }
+}
+
+
+void __charger_error_handle(void)
+{
+    // 正常状态，且充电器故障标志为0，且没有维护放电，且有交流输入，且电池没有满电，且充电器故障标志为0，判断是否存在充电电流
+    if(PowerBaordInfo.ChargeControlFlag == 0x00 && PowerBaordInfo.MaintainDischargeFlag == RESET && 
+       IS_AC_INPUT_ENABLE() && IS_BATTERY_FULL_SET() == RESET && PowerBaordInfo.ChargerErrorFlag == RESET)
+    {
+        // 充电时无充电电流，开始计时
+        if(get_data_center_info()->BMSData.bat_charge_current < 300)
+        {
+            // 首次检测到时，进行记录
+            if(PowerBaordInfo.ChargerErrorTick == 0)
+                PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+
+            if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000)
+            {
+                __charger_control(DISABLE);
+                PowerBaordInfo.ChargerErrorCount++;
+                // 记录当前时间，用于后续判断是否需要退出充电器故障状态
+                PowerBaordInfo.ChargerErrorTick = rt_tick_get();  
+
+                if(PowerBaordInfo.ChargerErrorCount >= 3)
+                {
+                    power_board_alarm_state_update(ALARM_CHARGER_ERROR, ALARM_SET);
+                }
+            }
+        }
+        // 充电时存在充电电流，清零计数，充电器恢复正常
+        else
+        {
+            PowerBaordInfo.ChargerErrorCount = 0;
+            PowerBaordInfo.ChargerErrorTick = 0;
+            power_board_alarm_state_update(ALARM_CHARGER_ERROR, ALARM_CLEAR_FORCE);
+        }
+    }
+
+    if(PowerBaordInfo.ChargerControl == DISABLE)
+    {
+        // 充电器断电时间到达，重启充电器
+        if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 40000))
+        {
+            __charger_control(ENABLE);
+            PowerBaordInfo.ChargerErrorTick = 0;
+        }
+    }
 }
 
 void power_baord_state_normal_transform(void)
@@ -941,7 +1009,10 @@ void power_baord_state_normal_transform(void)
         }
         else if(IS_AC_INPUT_ENABLE())
         {
-            PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
+            if(PowerBaordInfo.ChargerErrorFlag == SET)
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+            else
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
         }
         else
         {
@@ -967,15 +1038,16 @@ void power_baord_state_normal_transform(void)
         }
     }
 
-    power_board_charge_fault_detect(PowerBaordInfo.DeviceStatus);
+    // power_board_charge_fault_detect(PowerBaordInfo.DeviceStatus);
+    __charger_error_handle();
 
 // 当处于充电器故障时需要进行控制更新
- UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
-            {
-                PowerBaordInfo.DeviceStatusFlag = SET;
-                __state_transform();
-                __exter_pin_control();
-            }
+UPDATE: if (OldStatus != PowerBaordInfo.DeviceStatus)
+        {
+            PowerBaordInfo.DeviceStatusFlag = SET;
+            __state_transform();
+            __exter_pin_control();
+        }
 }
 #endif
 

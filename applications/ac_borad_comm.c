@@ -11,6 +11,7 @@
 #include "communication.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
+#include <stdint.h>
 #define DBG_TAG "ACB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -206,8 +207,30 @@ rt_err_t analyse_version_pack(void)
     return RT_ERROR;
 }
 
+uint32_t _calc_output_voltage(uint32_t channel_data[], uint8_t channel_control_flag, uint16_t channel_nums)
+{
+    static uint32_t output_voltage_old = 0;
+    uint32_t output_voltage = 0;
+    uint8_t channel_index = 0;
+    for(int i = 0; i < channel_nums; i++)
+    {
+        if(channel_control_flag & (1 << i))
+        {
+            channel_index ++;
+            output_voltage += channel_data[i];
+        }
+    }
+    /* 计算平均电压 */
+    output_voltage /= channel_index;
+    /* 计算平滑电压 */
+    output_voltage = (output_voltage + output_voltage_old) / 2;
+    output_voltage_old = output_voltage;
+
+    return output_voltage;
+}
+
 /**
- * 解析周期数据上传包
+ * 解析周期数据上传包  
  */
 rt_err_t analyse_poll_data_pack(void)
 {
@@ -219,6 +242,7 @@ rt_err_t analyse_poll_data_pack(void)
     {
         PollData_t *Pack = (PollData_t *)COMM_comm_buff;
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+        uint32_t OutputVoltage = 0, OutputPower = 0, OutputCurrent = 0, OutputFrequency = 50;
         rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->StatusFlag.ACSWStatus == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
@@ -236,14 +260,34 @@ rt_err_t analyse_poll_data_pack(void)
         ACData->ACState = (Pack->StatusFlag.ACState == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
 
+        uint32_t ChannelsVoltage[8] = {0};
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
+
+            ChannelsVoltage[i] = Pack->ChannelData[i].ACVoltage;
+
+            OutputPower += Pack->ChannelData[i].ACPower;
+            OutputCurrent += Pack->ChannelData[i].ACCurrent;
         }
+
+        OutputVoltage = _calc_output_voltage(ChannelsVoltage, ACData->OutputControlFlag, ACData->OutputMaxChannelNums);
+
+        OutputVoltage /= 10;    // 单位 mV
+        OutputPower /= 10000;    // 单位 W
+        OutputCurrent /= 10;    // 单位 mA
+
+
+        Inverter_Data_t *InData = &get_data_center_info()->InverterData;
+
+        InData->OutputVoltage = OutputVoltage;
+        InData->OutputCurrent = OutputCurrent;
+        InData->Frequency = OutputFrequency;
+        InData->Power = OutputPower;
 
         // 更新AC板数据
         SendEvent = get_synch_data_event();
-        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT);
+        rt_event_send(SendEvent, SYNCH_ACB_RECV_EVENT | SYNCH_INVERTER_EVENT);
 
         return RT_EOK;
     }

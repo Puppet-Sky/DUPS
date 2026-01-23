@@ -163,7 +163,8 @@ typedef struct {
     m_uint16_t SlotControlFlag;             // 安全栅输出控制
     SLOT_OUTPUT_CONFIG;
 
-    m_uint16_t Reserved4[4];                // 保留
+    m_uint16_t Reserved4[3];                // 保留
+    m_uint16_t AdditionAlarm;               // 附加报警
 
     SINGLE_BATTERY_CONFIG;
 
@@ -188,6 +189,10 @@ typedef struct
     m_uint16_t  RegisterAddr;               // 寄存器地址
     ModbusCallbackFunc  CallbackFunc;           // 写成功后回调函数
 }ModbusCallback;
+
+#define     AC_SHORT_CIRCRIUT_BIT   (0)
+#define     CHARGER_ERROR_BIT       (1)
+#define     BMS_COMM_ERROR_BIT      (2)
 
 /******************************** MODBUS 操作功能接口 *************************************************/
 /**
