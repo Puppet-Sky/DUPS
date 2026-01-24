@@ -994,7 +994,10 @@ void power_baord_state_normal_transform(void)
     {
         if(PowerBaordInfo.DischargeControlFlag & (0x0001 << ALARM_LOW_CAPCITY))
         {
-            PowerBaordInfo.DeviceStatus = POWER_BOARD_LOW_POWER;
+            if(PowerBaordInfo.ChargerErrorFlag == SET)
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+            else
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_LOW_POWER;
         }
         else
         {
