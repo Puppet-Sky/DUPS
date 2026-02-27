@@ -488,7 +488,7 @@ void ac_board_init(void)
         send_version_pack();
         LOG_D("Try to connect to AC board...");
 
-        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 5000, &RecEvents) == RT_EOK)
+        if(rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 5000, &RecEvents) == RT_EOK)
         {
             if(RecEvents & SYNCH_ACB_RECV_EVENT)
             {
