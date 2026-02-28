@@ -220,10 +220,19 @@ void __exter_pin_control(void)
     if(PowerBaordInfo.HisACInputEnbale != PowerBaordInfo.ACInputEnable)
     {
         // 交流切换控制
+        AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
         if(PowerBaordInfo.ACInputEnable == ENABLE)
+        {
+            AC_Data->ACEnableRequest = SET;
+            AC_Data->ACEnableControl = ENABLE;
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
+        }
         else
+        {
+            AC_Data->ACEnableRequest = SET;
+            AC_Data->ACEnableControl = DISABLE;
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
+        }
 
         PowerBaordInfo.HisACInputEnbale = PowerBaordInfo.ACInputEnable;
     }
@@ -232,10 +241,19 @@ void __exter_pin_control(void)
     if(PowerBaordInfo.HisChargerControl != PowerBaordInfo.ChargerControl)
     {
         // 充电器控制
+        AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
         if(PowerBaordInfo.ChargerControl == ENABLE)
+        {
+            AC_Data->ChargerRequest = SET;
+            AC_Data->ChargerControl = ENABLE;
             rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+        }
         else
+        {
+            AC_Data->ChargerRequest = SET;
+            AC_Data->ChargerControl = DISABLE;
             rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+        }
 
 
         PowerBaordInfo.HisChargerControl = PowerBaordInfo.ChargerControl;
@@ -906,14 +924,19 @@ void power_board_charge_fault_detect(Power_Board_e State)
 void __charger_control(FunctionalState State)
 {
     rt_event_t SendEvent = get_synch_data_event();
+    AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
     if(State == ENABLE)
     {
         PowerBaordInfo.ChargerControl = ENABLE;
+        AC_Data->ChargerRequest = SET;
+        AC_Data->ChargerControl = ENABLE;
         rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
     }
     else
     {
         PowerBaordInfo.ChargerControl = DISABLE;
+        AC_Data->ChargerRequest = SET;
+        AC_Data->ChargerControl = DISABLE;
         rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
     }
 }

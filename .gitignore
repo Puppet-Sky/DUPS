@@ -36,3 +36,6 @@ RTE/
 settings/
 *.uvguix*
 *bkp
+.cache/
+*.md
+*.pdf

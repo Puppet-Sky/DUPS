@@ -9,6 +9,7 @@
  */
 #include "global.h"
 #include "communication.h"
+#include "stm32f1xx.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
 #include <stdint.h>
@@ -230,7 +231,7 @@ uint32_t _calc_output_voltage(uint32_t channel_data[], uint8_t channel_control_f
 }
 
 /**
- * 解析周期数据上传包  
+ * 解析周期数据上传包
  */
 rt_err_t analyse_poll_data_pack(void)
 {
@@ -246,6 +247,7 @@ rt_err_t analyse_poll_data_pack(void)
         rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->StatusFlag.ACSWStatus == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
+        ACData->ChargerControl = (Pack->StatusFlag.ChargerStatus == CHARGER_CONTROL_ENABLE) ? SET : RESET;
 
         // 当外部交流状态发生变化时 发送对应的事件
         if(ACData->ACState != Pack->StatusFlag.ACState)
@@ -480,6 +482,10 @@ void ac_board_init(void)
     ACData->ACOutputEnable = ENABLE;
     ACData->BoardConnect = RESET;
     ACData->ChargerControl = ENABLE;
+
+    // 等待交流板启动完成
+    rt_thread_delay(1000);
+
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
@@ -515,9 +521,6 @@ void ac_thread_entery(void *parameter)
     // 设置设备
     ac_board_set_device(ACB_DEVICE_NAME);
 
-    // 等待交流板启动完成
-    rt_thread_delay(1000);
-
     ac_board_init();
 
     rt_timer_init(&ACPollTimer, "ACtimer", ac_poll_timer_timeout, RT_NULL, 2000, RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_PERIODIC);
@@ -543,19 +546,25 @@ void ac_thread_entery(void *parameter)
                             SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT))
             {
                 AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                AC_Board_Control_t *ACControlData = &get_data_center_info()->ACControlData;
 
-                if(RecEvents & SYNCH_ACB_CHARGER_ENABLE_EVENT)
-                    ACData->ChargerControl = ENABLE;
+                if(RecEvents & (SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT))
+                {
+                    if(ACControlData->ChargerRequest == SET)
+                    {
+                        ACControlData->ChargerRequest = RESET;
+                        ACData->ChargerControl = ACControlData->ChargerControl;
+                    }
+                }
 
-                if(RecEvents & SYNCH_ACB_CHARGER_DISABLE_EVENT)
-                    ACData->ChargerControl = DISABLE;
-
-                if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)
-                    ACData->ACEnableControl = ENABLE;
-
-                if(RecEvents & SYNCH_ACB_AC_SW_DISABLE_EVENT)
-                    ACData->ACEnableControl = DISABLE;
-
+                if(RecEvents & (SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT))
+                {
+                    if(ACControlData->ACEnableRequest == SET)
+                    {
+                        ACControlData->ACEnableRequest = RESET;
+                        ACData->ACEnableControl = ACControlData->ACEnableControl;
+                    }
+                }
                 
                 send_control_pack();
             }

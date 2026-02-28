@@ -225,6 +225,16 @@ typedef struct
 
     ACOutputData_t  OutputChannel[AB_CHANNEL_NUMS];     // 8路对外输出
 }AC_Board_Data_t;
+
+typedef struct
+{
+    uint8_t ACEnableRequest : 1;    // 交流输入使能请求,    SET: 控制位有效，RESET: 控制位无效               
+    uint8_t ACEnableControl : 7;    // 交流输入使能控制,    ENABLE：使能交流输入；DISABLE：禁止交流输入               
+
+    uint8_t ChargerRequest  : 1;    // 充电器控制请求,      SET: 控制位有效，RESET: 控制位无效               
+    uint8_t ChargerControl  : 7;    // 充电器控制,          ENABLE：使能充电器； DISABLE：禁止充电器
+}AC_Board_Control_t;
+
 #pragma pack()
 
 typedef enum
@@ -486,6 +496,7 @@ typedef struct Data_Center
     Output_Slot_Data_t          OutputSlotData;         // 8路本安输出槽输出电压电流
     BMS_Data_t                  BMSData;                // BMS 数据
     AC_Board_Data_t             ACData;                 // 交流板数据
+    AC_Board_Control_t          ACControlData;          // 交流板控制数据
     Inverter_Data_t             InverterData;           // 逆变器数据
     Device_Event_Parameter_t    DeviceEvent;            // 设备事件变量
 }Data_Center_t;
