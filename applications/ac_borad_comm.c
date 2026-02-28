@@ -548,7 +548,7 @@ void ac_thread_entery(void *parameter)
                 AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
                 AC_Board_Control_t *ACControlData = &get_data_center_info()->ACControlData;
 
-                if(RecEvents & (SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT))
+                if(RecEvents & (SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_CHARGER_DISABLE_EVENT))
                 {
                     if(ACControlData->ChargerRequest == SET)
                     {
