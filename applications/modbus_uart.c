@@ -341,7 +341,8 @@ void _update_register_from_inverter(void)
     ModBusData.InverterOutputVoltage[1] = (uint16_t)((Temp->OutputVoltage));
     ModBusData.InventerOutputFrequency = Temp->Frequency;
     ModBusData.TotalLoadPower = Temp->Power;
-    ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);
+    // ModBusData.TotalLoadCurrent = (uint16_t)(Temp->Power * 1000.0 / Temp->OutputVoltage);
+    ModBusData.TotalLoadCurrent = (uint16_t)(Temp->OutputCurrent);
 }
 
 void _main_control_ota(void)
