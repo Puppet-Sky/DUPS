@@ -7,6 +7,8 @@
  * Date           Author       Notes
  * 2023-11-20     18197       the first version
  */
+#include "stm32f1xx.h"
+#include <stdint.h>
 #define DBG_TAG "PowB"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -27,6 +29,7 @@ typedef struct Power_Baord_Info
     unsigned int ACInputEnable :1;              // 交流输入控制状态
     unsigned int HisACInputEnbale :1;           // 历史交流输入控制状态
 
+    unsigned int ChargerErrorFlag :1;           // 充电器故障标志, 当充电器故障时，设置为1，当充电器故障解除时，设置为0
     unsigned int ChargerControl :1;             // 充电器控制状态
     unsigned int HisChargerControl :1;          // 历史充电器控制状态
 
@@ -38,6 +41,9 @@ typedef struct Power_Baord_Info
 
     unsigned int ModbusChargeControl :1;        // 上位机控制充电
     unsigned int ModbusDischargeControl :1;     // 上位机控制放电
+
+    unsigned int InsulationFaultIn :1;            // 输入绝缘故障标志
+    unsigned int InsulationFaultOut :1;           // 输出绝缘故障标志
 
     unsigned int OverCharging :1;               // 充电过流标志
     unsigned int OverDischarging :1;            // 放电过流标志
@@ -54,6 +60,8 @@ typedef struct Power_Baord_Info
 
     rt_tick_t FloatChargeTick;              // 浮充状态计时器
     rt_tick_t ChargerErrorTick;             // 充电器故障计时器
+    uint16_t ChargerErrorCount;             // 充电器连续故障计数
+
     uint32_t ChargeControlFlag;             // 充电开关控制标志
     uint32_t DischargeControlFlag;          // 放电开关控制标志
 
@@ -215,10 +223,19 @@ void __exter_pin_control(void)
     if(PowerBaordInfo.HisACInputEnbale != PowerBaordInfo.ACInputEnable)
     {
         // 交流切换控制
+        AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
         if(PowerBaordInfo.ACInputEnable == ENABLE)
+        {
+            AC_Data->ACEnableRequest = SET;
+            AC_Data->ACEnableControl = ENABLE;
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_ENABLE_EVENT);
+        }
         else
+        {
+            AC_Data->ACEnableRequest = SET;
+            AC_Data->ACEnableControl = DISABLE;
             rt_event_send(SendEvent, SYNCH_ACB_AC_SW_DISABLE_EVENT);
+        }
 
         PowerBaordInfo.HisACInputEnbale = PowerBaordInfo.ACInputEnable;
     }
@@ -227,10 +244,19 @@ void __exter_pin_control(void)
     if(PowerBaordInfo.HisChargerControl != PowerBaordInfo.ChargerControl)
     {
         // 充电器控制
+        AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
         if(PowerBaordInfo.ChargerControl == ENABLE)
+        {
+            AC_Data->ChargerRequest = SET;
+            AC_Data->ChargerControl = ENABLE;
             rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+        }
         else
+        {
+            AC_Data->ChargerRequest = SET;
+            AC_Data->ChargerControl = DISABLE;
             rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+        }
 
 
         PowerBaordInfo.HisChargerControl = PowerBaordInfo.ChargerControl;
@@ -319,7 +345,10 @@ ALARAM_SETTING_MAPPING(3, 60000),           // 电池欠温
 ALARAM_SETTING_MAPPING(3, 60000),           // 温度采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 电压采集线开路
 ALARAM_SETTING_MAPPING(3, 60000),           // 输出短路
-ALARAM_SETTING_MAPPING(10, 60000)            // BMS通讯故障
+ALARAM_SETTING_MAPPING(10, 60000),          // BMS通讯故障
+ALARAM_SETTING_MAPPING(10, 60000),          // 充电器故障
+ALARAM_SETTING_MAPPING(20, 60000),          // 输入绝缘漏电故障 (增加采样确认)
+ALARAM_SETTING_MAPPING(20, 60000)           // 输出绝缘漏电故障 (增加采样确认)
 };
 
 // 初始化功率板结构体
@@ -583,6 +612,46 @@ void adc_handle(void)              // 处理adc采样数据
     rt_timer_start(&TempSampleTimer);
 }
 
+typedef struct
+{
+    uint8_t FaultCounter;
+    uint8_t IdleCounter;
+} Insulation_Detector_t;
+
+static void __insulation_logic_execute(const char *Pin, ALARM_e AlarmID, Insulation_Detector_t *Detector)
+{
+    #define CONFIRM_THRESHOLD           5  // 连续采样 5 次确认 (约 100ms)
+    #define INSULATION_FAULT_STATE      GPIO_PIN_SET
+
+    if (gpio_read_input(Pin) == INSULATION_FAULT_STATE)
+    {
+        Detector->IdleCounter = 0;
+        if (Detector->FaultCounter < CONFIRM_THRESHOLD)
+        {
+            if (++Detector->FaultCounter >= CONFIRM_THRESHOLD)
+                power_board_alarm_state_update(AlarmID, ALARM_SET);
+        }
+    }
+    else
+    {
+        Detector->FaultCounter = 0;
+        if (Detector->IdleCounter < CONFIRM_THRESHOLD)
+        {
+            if (++Detector->IdleCounter >= CONFIRM_THRESHOLD)
+                power_board_alarm_state_update(AlarmID, ALARM_UNSET);
+        }
+    }
+}
+
+void insulation_fault_handle(void)
+{
+    static Insulation_Detector_t InsIn = {0};
+    static Insulation_Detector_t InsOut = {0};
+
+    __insulation_logic_execute(INS_FAULT_IN, ALARM_INSULATION_FAULT_IN, &InsIn);
+    __insulation_logic_execute(INS_FAULT_OUT, ALARM_INSULATION_FAULT_OUT, &InsOut);
+}
+
 rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
 {
     rt_err_t Result = RT_ERROR;
@@ -618,7 +687,7 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
                 SET_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID)) :
                 CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
 
-    else
+    else if(AlarmID <= ALARM_BMS_COMMUNICATION)
     {
         if (Flag == ALARM_SET)
         {
@@ -631,6 +700,28 @@ rt_err_t power_board_alarm_state_update(ALARM_e AlarmID, Alarm_Flag_e Flag)
             CLEAR_BIT(PowerBaordInfo.DischargeControlFlag, (0x0001 << AlarmID));
         }
     }
+    else if(AlarmID == ALARM_CHARGER_ERROR)
+    {
+        if(Flag == ALARM_SET)
+            PowerBaordInfo.ChargerErrorFlag = SET;
+        else
+            PowerBaordInfo.ChargerErrorFlag = RESET;
+    }
+    else if(AlarmID == ALARM_INSULATION_FAULT_IN)
+    {
+        if(Flag == ALARM_SET)
+            PowerBaordInfo.InsulationFaultIn = SET;
+        else
+            PowerBaordInfo.InsulationFaultIn = RESET;
+    }
+    else if(AlarmID == ALARM_INSULATION_FAULT_OUT)
+    {
+        if(Flag == ALARM_SET)
+            PowerBaordInfo.InsulationFaultOut = SET;
+        else
+            PowerBaordInfo.InsulationFaultOut = RESET;
+    }
+
 
     return RT_EOK;
 }
@@ -785,7 +876,7 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_CHARGE_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.ChargerControl = DISABLE;
+//            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
@@ -793,7 +884,7 @@ void __state_transform(void)
             /* 交流继电器不控制关闭*/
             PowerBaordInfo.ACInputEnable = DISABLE;
             PowerBaordInfo.ChargeEnable = DISABLE;
-            PowerBaordInfo.DischargEnable = ENABLE;
+//            PowerBaordInfo.DischargEnable = ENABLE;
             PowerBaordInfo.ChargerControl = DISABLE;
             break;
 
@@ -802,7 +893,7 @@ void __state_transform(void)
         case POWER_BAORD_CONTROLED_CHARGE:
             PowerBaordInfo.ChargeEnable = DISABLE;
             PowerBaordInfo.ChargerControl = DISABLE;
-            PowerBaordInfo.ACInputEnable = ENABLE;
+//            PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
 
@@ -811,7 +902,7 @@ void __state_transform(void)
         case POWER_BOARD_CONTROLED_DISCHARGE:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;
-            PowerBaordInfo.ChargerControl = ENABLE;
+//            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = DISABLE;
             break;
 
@@ -819,14 +910,14 @@ void __state_transform(void)
         case POWER_BOARD_DISCHARG:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;   
-            PowerBaordInfo.ChargerControl = ENABLE;
+//            PowerBaordInfo.ChargerControl = ENABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
             break;
 
         case POWER_BOARD_CHARGER_ERROR:
             PowerBaordInfo.ACInputEnable = ENABLE;
             PowerBaordInfo.ChargeEnable = ENABLE;   
-            PowerBaordInfo.ChargerControl = DISABLE;
+//            PowerBaordInfo.ChargerControl = DISABLE;
             PowerBaordInfo.DischargEnable = ENABLE;
         default:
             break;
@@ -843,7 +934,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
 
     // 当该进行充电的时候检测是否充电有电流
     if((State == POWER_BOARD_CHARGE || State == POWER_BOARD_LOW_POWER || State == POWER_BOARD_DISCHARGING_ALARM) &&
-            IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeControlFlag == 0)
+            IS_AC_INPUT_ENABLE() && PowerBaordInfo.ChargeControlFlag == 0 && IS_BATTERY_FULL_SET() == RESET)
     {
         if(LastState != POWER_BOARD_CHARGER_ERROR && State != LastState)
         {
@@ -862,7 +953,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
                     PowerBaordInfo.ChargerErrorTick = rt_tick_get();
 
                 // 满足计时，状态切换为充电器故障状态
-                if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 10000)
+                if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000)
                 {
                     PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
                     PowerBaordInfo.ChargerErrorTick = rt_tick_get();
@@ -875,7 +966,7 @@ void power_board_charge_fault_detect(Power_Board_e State)
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
 
             // 退回充电状态，打开充电机输入
-            if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000) ||
+            if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 40000) ||
                 get_data_center_info()->BMSData.bat_charge_current > 500)
             {
                 PowerBaordInfo.DeviceStatus = State;
@@ -887,6 +978,74 @@ void power_board_charge_fault_detect(Power_Board_e State)
 
     // 记录上一次的状态
     LastState = PowerBaordInfo.DeviceStatus;
+}
+
+
+void __charger_control(FunctionalState State)
+{
+    rt_event_t SendEvent = get_synch_data_event();
+    AC_Board_Control_t *AC_Data = &get_data_center_info()->ACControlData;
+    if(State == ENABLE)
+    {
+        PowerBaordInfo.ChargerControl = ENABLE;
+        AC_Data->ChargerRequest = SET;
+        AC_Data->ChargerControl = ENABLE;
+        rt_event_send(SendEvent, SYNCH_ACB_CHARGER_ENABLE_EVENT);
+    }
+    else
+    {
+        PowerBaordInfo.ChargerControl = DISABLE;
+        AC_Data->ChargerRequest = SET;
+        AC_Data->ChargerControl = DISABLE;
+        rt_event_send(SendEvent, SYNCH_ACB_CHARGER_DISABLE_EVENT);
+    }
+}
+
+
+void __charger_error_handle(void)
+{
+    // 正常状态，且充电器故障标志为0，且没有维护放电，且有交流输入，且电池没有满电，且充电器故障标志为0，判断是否存在充电电流
+    if(PowerBaordInfo.ChargeControlFlag == 0x00 && PowerBaordInfo.MaintainDischargeFlag == RESET && 
+       IS_AC_INPUT_ENABLE() && IS_BATTERY_FULL_SET() == RESET && PowerBaordInfo.ChargerControl == ENABLE)
+    {
+        // 充电时无充电电流，开始计时
+        if(get_data_center_info()->BMSData.bat_charge_current < 300)
+        {
+            // 首次检测到时，进行记录
+            if(PowerBaordInfo.ChargerErrorTick == 0)
+                PowerBaordInfo.ChargerErrorTick = rt_tick_get();
+
+            if(rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 30000)
+            {
+                __charger_control(DISABLE);
+                PowerBaordInfo.ChargerErrorCount++;
+                // 记录当前时间，用于后续判断是否需要退出充电器故障状态
+                PowerBaordInfo.ChargerErrorTick = rt_tick_get();  
+
+                if(PowerBaordInfo.ChargerErrorCount >= 3)
+                {
+                    power_board_alarm_state_update(ALARM_CHARGER_ERROR, ALARM_SET);
+                }
+            }
+        }
+        // 充电时存在充电电流，清零计数，充电器恢复正常
+        else
+        {
+            PowerBaordInfo.ChargerErrorCount = 0;
+            PowerBaordInfo.ChargerErrorTick = 0;
+            power_board_alarm_state_update(ALARM_CHARGER_ERROR, ALARM_CLEAR_FORCE);
+        }
+    }
+
+    if(PowerBaordInfo.ChargerControl == DISABLE)
+    {
+        // 充电器断电时间到达，重启充电器
+        if((rt_tick_get() - PowerBaordInfo.ChargerErrorTick > 40000))
+        {
+            __charger_control(ENABLE);
+            PowerBaordInfo.ChargerErrorTick = 0;
+        }
+    }
 }
 
 void power_baord_state_normal_transform(void)
@@ -918,6 +1077,9 @@ void power_baord_state_normal_transform(void)
     {
         if(PowerBaordInfo.DischargeControlFlag & (0x0001 << ALARM_LOW_CAPCITY))
         {
+            if(PowerBaordInfo.ChargerErrorFlag == SET)
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+            else
             PowerBaordInfo.DeviceStatus = POWER_BOARD_LOW_POWER;
         }
         else
@@ -941,6 +1103,9 @@ void power_baord_state_normal_transform(void)
         }
         else if(IS_AC_INPUT_ENABLE())
         {
+            if(PowerBaordInfo.ChargerErrorFlag == SET)
+                PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGER_ERROR;
+            else
             PowerBaordInfo.DeviceStatus = POWER_BOARD_CHARGE;
         }
         else
@@ -967,10 +1132,11 @@ void power_baord_state_normal_transform(void)
         }
     }
 
-    power_board_charge_fault_detect(PowerBaordInfo.DeviceStatus);
+    // power_board_charge_fault_detect(PowerBaordInfo.DeviceStatus);
+    __charger_error_handle();
 
 // 当处于充电器故障时需要进行控制更新
- UPDATE:    if (OldStatus != PowerBaordInfo.DeviceStatus)
+UPDATE: if (OldStatus != PowerBaordInfo.DeviceStatus)
             {
                 PowerBaordInfo.DeviceStatusFlag = SET;
                 __state_transform();
@@ -1032,6 +1198,7 @@ void synch_power_board_to_data_center(void)
 void _adc_task(void)
 {
     static rt_tick_t PBAdcTick = 0;        // 记录ADC线程时间戳
+    static rt_tick_t InsulationTick = 0;   // 记录绝缘检测时间戳
 
     // 100ms 处理一次ADC 采集
     if (rt_tick_get() - PBAdcTick > 1000 && DMASampleCounts == ADC_SAMPLE_COUNT)
@@ -1042,6 +1209,12 @@ void _adc_task(void)
         // 处理温度采集数据数据
         adc_handle();
         PBAdcTick = rt_tick_get();
+    }
+
+    if(rt_tick_get() - InsulationTick > 20)
+    {
+        insulation_fault_handle();
+        InsulationTick = rt_tick_get();
     }
 }
 

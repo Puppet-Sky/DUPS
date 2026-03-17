@@ -8,10 +8,11 @@
  * 2024-05-23     18197       the first version
  */
 #include "global.h"
+#include "board.h"
 #include "communication.h"
+#include "stm32f1xx.h"
 #include "stm32f1xx_hal.h"
 #include "power_board.h"
-#include "board.h"
 #include <stdint.h>
 #define DBG_TAG "ACB"
 #define DBG_LVL DBG_LOG
@@ -208,6 +209,28 @@ rt_err_t analyse_version_pack(void)
     return RT_ERROR;
 }
 
+uint32_t _calc_output_voltage(uint32_t channel_data[], uint8_t channel_control_flag, uint16_t channel_nums)
+{
+    static uint32_t output_voltage_old = 0;
+    uint32_t output_voltage = 0;
+    uint8_t channel_index = 0;
+    for(int i = 0; i < channel_nums; i++)
+    {
+        if(channel_control_flag & (1 << i))
+        {
+            channel_index ++;
+            output_voltage += channel_data[i];
+        }
+    }
+    /* 计算平均电压 */
+    output_voltage /= channel_index;
+    /* 计算平滑电压 */
+    output_voltage = (output_voltage + output_voltage_old) / 2;
+    output_voltage_old = output_voltage;
+
+    return output_voltage;
+}
+
 /**
  * 解析周期数据上传包
  */
@@ -221,10 +244,11 @@ rt_err_t analyse_poll_data_pack(void)
     {
         PollData_t *Pack = (PollData_t *)COMM_comm_buff;
         AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
-        uint32_t OutputVoltage = 0, OutputPower = 0, OutputFrequency = 50;
+        uint32_t OutputVoltage = 0, OutputPower = 0, OutputCurrent = 0, OutputFrequency = 50;
         rt_event_t SendEvent;
 
         ACData->ACSWState = (Pack->StatusFlag.ACSWStatus == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
+        ACData->ChargerControl = (Pack->StatusFlag.ChargerStatus == CHARGER_CONTROL_ENABLE) ? SET : RESET;
 
         // 当外部交流状态发生变化时 发送对应的事件
         if(ACData->ACState != Pack->StatusFlag.ACState)
@@ -239,23 +263,28 @@ rt_err_t analyse_poll_data_pack(void)
         ACData->ACState = (Pack->StatusFlag.ACState == AC_INPUT_STATUS_DISCONNECTED) ? RESET : SET;
         ACData->OutputMaxChannelNums = Pack->ACOutputChannel;
 
+        uint32_t ChannelsVoltage[8] = {0};
         for(int i = 0; i < ACData->OutputMaxChannelNums; i++)
         {
             ACData->OutputChannel[i] = Pack->ChannelData[i];
 
-            // 获取分路的最大值电压
-            if(Pack->ChannelData[i].ACVoltage > OutputVoltage)
-                OutputVoltage = Pack->ChannelData[i].ACVoltage;
+            ChannelsVoltage[i] = Pack->ChannelData[i].ACVoltage;
 
             OutputPower += Pack->ChannelData[i].ACPower;
+            OutputCurrent += Pack->ChannelData[i].ACCurrent;
         }
+
+        OutputVoltage = _calc_output_voltage(ChannelsVoltage, ACData->OutputControlFlag, ACData->OutputMaxChannelNums);
 
         OutputVoltage /= 10;    // 单位 mV
         OutputPower /= 10000;    // 单位 W
+        OutputCurrent /= 10;    // 单位 mA
+
 
         Inverter_Data_t *InData = &get_data_center_info()->InverterData;
 
         InData->OutputVoltage = OutputVoltage;
+        InData->OutputCurrent = OutputCurrent;
         InData->Frequency = OutputFrequency;
         InData->Power = OutputPower;
 
@@ -454,6 +483,10 @@ void ac_board_init(void)
     ACData->ACOutputEnable = ENABLE;
     ACData->BoardConnect = RESET;
     ACData->ChargerControl = ENABLE;
+
+    // 等待交流板启动完成
+    rt_thread_delay(1000);
+
     while(1)
     {
         rt_event_t RecEvent = get_synch_data_event();
@@ -462,7 +495,7 @@ void ac_board_init(void)
         send_version_pack();
         LOG_D("Try to connect to AC board...");
 
-        if(rt_event_recv(RecEvent, ACB_RECV_ALL_EVENTS, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 5000, &RecEvents) == RT_EOK)
+        if(rt_event_recv(RecEvent, SYNCH_ACB_RECV_EVENT, RT_EVENT_FLAG_OR | RT_EVENT_FLAG_CLEAR, 5000, &RecEvents) == RT_EOK)
         {
             if(RecEvents & SYNCH_ACB_RECV_EVENT)
             {
@@ -520,19 +553,25 @@ void ac_thread_entery(void *parameter)
                             SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_OUTPUT_CONTROL_EVENT))
             {
                 AC_Board_Data_t *ACData = &get_data_center_info()->ACData;
+                AC_Board_Control_t *ACControlData = &get_data_center_info()->ACControlData;
 
-                if(RecEvents & SYNCH_ACB_CHARGER_ENABLE_EVENT)
-                    ACData->ChargerControl = ENABLE;
+                if(RecEvents & (SYNCH_ACB_CHARGER_ENABLE_EVENT | SYNCH_ACB_CHARGER_DISABLE_EVENT))
+                {
+                    if(ACControlData->ChargerRequest == SET)
+                    {
+                        ACControlData->ChargerRequest = RESET;
+                        ACData->ChargerControl = ACControlData->ChargerControl;
+                    }
+                }
 
-                if(RecEvents & SYNCH_ACB_CHARGER_DISABLE_EVENT)
-                    ACData->ChargerControl = DISABLE;
-
-                if(RecEvents & SYNCH_ACB_AC_SW_ENABLE_EVENT)
-                    ACData->ACEnableControl = ENABLE;
-
-                if(RecEvents & SYNCH_ACB_AC_SW_DISABLE_EVENT)
-                    ACData->ACEnableControl = DISABLE;
-
+                if(RecEvents & (SYNCH_ACB_AC_SW_ENABLE_EVENT | SYNCH_ACB_AC_SW_DISABLE_EVENT))
+                {
+                    if(ACControlData->ACEnableRequest == SET)
+                    {
+                        ACControlData->ACEnableRequest = RESET;
+                        ACData->ACEnableControl = ACControlData->ACEnableControl;
+                    }
+                }
                 
                 send_control_pack();
             }

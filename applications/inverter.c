@@ -140,7 +140,7 @@ void inverter_comm_timeout(void *parameter)
 
     // InData->BatteryVoltage = 0;
     // InData->Frequency = 0;
-    InData->OutputVoltage = 0;
+    // InData->OutputVoltage = 0;
     // InData->PerserveData = 0;
     // InData->Power = 0;
     InData->Temperature = 0;

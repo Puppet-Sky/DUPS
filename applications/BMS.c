@@ -608,7 +608,7 @@ void bms_thread_entry(void *parameter)
     }
 
     //查询BMS版本号
-//    while(read_bms_version() != RT_EOK);
+    while(read_bms_version() != RT_EOK);
 
     // 清空BMS串口接受缓冲区
     __clear_device_rx_buff(bms.device);

@@ -22,8 +22,8 @@
 #define     PARAMETER_SETTING_ADDR      (0x800 * 127)       // FLASH 页容量 2K
 #define     APPLICATION_ADDRESS         (0x8000000)
 
-#define     POWER_BOARD_SOFTWARE_VERSION    123
-#define     HARDWARE_VERSION                130
+#define     POWER_BOARD_SOFTWARE_VERSION    125
+#define     HARDWARE_VERSION                150
 
 // 启用bootloader
 #define     USING_IAP_BOOTLOADER
@@ -110,7 +110,9 @@ typedef enum
     POWER_BOARD_DISCHARGING_ALARM,               // 设备放电异常
     POWER_BOARD_BATTERY_ERROR,                   // 设备电池故障， 充放电都不能进行
     POWER_BOARD_FLOAT_CHARGING,                  // 浮充状态
-    POWER_BOARD_CHARGER_ERROR,                   // 充电器故障
+    POWER_BOARD_CHARGER_ERROR,                   // 充电器故障重启, 40S后自动退出
+    POWER_BOARD_CHARGER_ERROR_FAULT,             // 充电器故障
+    POWER_BOARD_INSULUTION_FAULT,                // 绝缘漏电故障
 }Power_Board_e;
 
 typedef enum
@@ -160,6 +162,10 @@ typedef enum
     ALARM_BMS_VOLTAGE_OPEN_CIRCUIT,         // 电池电压采集线开路
     ALARM_AC_SHORT_CIRCUIT,                 // 设备输出短路
     ALARM_BMS_COMMUNICATION,                // BMS通讯故障          务必保证此为最后一个
+
+    ALARM_CHARGER_ERROR,                   // 充电器故障
+    ALARM_INSULATION_FAULT_IN,              // 输入绝缘漏电故障
+    ALARM_INSULATION_FAULT_OUT,             // 输出绝缘漏电故障
 
     ALARM_ALL
 
@@ -222,6 +228,16 @@ typedef struct
 
     ACOutputData_t  OutputChannel[AB_CHANNEL_NUMS];     // 8路对外输出
 }AC_Board_Data_t;
+
+typedef struct
+{
+    uint8_t ACEnableRequest : 1;    // 交流输入使能请求,    SET: 控制位有效，RESET: 控制位无效
+    uint8_t ACEnableControl : 7;    // 交流输入使能控制,    ENABLE：使能交流输入；DISABLE：禁止交流输入
+
+    uint8_t ChargerRequest  : 1;    // 充电器控制请求,      SET: 控制位有效，RESET: 控制位无效
+    uint8_t ChargerControl  : 7;    // 充电器控制,          ENABLE：使能充电器； DISABLE：禁止充电器
+}AC_Board_Control_t;
+
 #pragma pack()
 
 typedef enum
@@ -257,6 +273,7 @@ typedef struct Inverter_Data
     uint8_t     Temperature;            // 温度
     uint16_t     Power;                  // 功率
     uint32_t     OutputVoltage;          // 输出电压,单位mv
+    uint32_t    OutputCurrent;          // 输出电流，mA
     uint8_t     PerserveData;           // 保护数据按位确定
 }Inverter_Data_t;
 
@@ -476,6 +493,7 @@ typedef struct Data_Center
     Output_Slot_Data_t          OutputSlotData;         // 8路本安输出槽输出电压电流
     BMS_Data_t                  BMSData;                // BMS 数据
     AC_Board_Data_t             ACData;                 // 交流板数据
+    AC_Board_Control_t          ACControlData;          // 交流板控制数据
     Inverter_Data_t             InverterData;           // 逆变器数据
     Device_Event_Parameter_t    DeviceEvent;            // 设备事件变量
 }Data_Center_t;

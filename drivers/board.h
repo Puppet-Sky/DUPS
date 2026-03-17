@@ -123,6 +123,8 @@ extern "C"
 
 /*----------------- 其他功能引脚定义 ---------------------*/
 // Port A
+#define INS_FAULT_IN        "PA1"   // 绝缘漏电检测
+#define INS_FAULT_OUT       "PA2"
 #define INVERT_RC           "PA8"   // 逆变器RC控制接口
 #define WK2124_SCS          "PA15"   // WK2124片选脚
 

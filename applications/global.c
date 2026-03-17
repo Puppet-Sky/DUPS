@@ -7,6 +7,7 @@
  * Date           Author       Notes
  * 2023-11-15     18197       the first version
  */
+#include "stm32f1xx.h"
 #define DBG_TAG "Global"
 #define DBG_LVL DBG_LOG
 #include <rtdbg.h>
@@ -87,6 +88,8 @@ const struct GPIO_config GPIOConfig[] =
         { HOLD_ON,  GPIO_MODE_OUTPUT_PP},
         { BAORD_5V_CONTROL,  GPIO_MODE_OUTPUT_PP},
 
+        { INS_FAULT_IN, GPIO_MODE_INPUT},
+        { INS_FAULT_OUT, GPIO_MODE_INPUT},
 };
 
 
@@ -325,6 +328,12 @@ void __init_data_center_info(void)
 
     DataCenter.RunningParameter.BoardSoftwareVersion = POWER_BOARD_SOFTWARE_VERSION;
     DataCenter.RunningParameter.HardwareVersion = HARDWARE_VERSION;
+
+    // 初始化交流板控制数据
+    DataCenter.ACControlData.ACEnableRequest = RESET;
+    DataCenter.ACControlData.ACEnableControl = ENABLE;
+    DataCenter.ACControlData.ChargerRequest = RESET;
+    DataCenter.ACControlData.ChargerControl = ENABLE;
 
     return;
 
